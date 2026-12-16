@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The dark "screen": time, scrolling title, file info and spectrum.
 struct DisplayView: View {
+    @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
 
     var body: some View {
@@ -13,16 +14,15 @@ struct DisplayView: View {
                         .frame(height: 17)
                     Text(subtitle)
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(Theme.textDim)
+                        .foregroundStyle(skin.textDim)
                         .lineLimit(1)
                 }
             }
-            SpectrumView(levels: model.levels)
-                .frame(height: 34)
+            visualizerButton
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.stroke))
+        .background(RoundedRectangle(cornerRadius: 8).fill(skin.panel))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(skin.stroke))
     }
 
     private var timeButton: some View {
@@ -38,7 +38,7 @@ struct DisplayView: View {
                     .monospacedDigit()
                     .fixedSize()
             }
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(skin.accent)
             .frame(minWidth: 128, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -47,6 +47,21 @@ struct DisplayView: View {
         .help("Click to switch between elapsed and remaining time")
         .accessibilityLabel(model.showRemaining ? "Remaining time" : "Elapsed time")
         .accessibilityValue(timeText)
+    }
+
+    private var visualizerButton: some View {
+        Button {
+            model.visualizerStyle = model.visualizerStyle.next
+        } label: {
+            SpectrumView(levels: model.levels, style: model.visualizerStyle)
+                .frame(height: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help("Click to change the visualizer")
+        .accessibilityLabel("Visualizer")
+        .accessibilityValue(model.visualizerStyle.name)
     }
 
     private var stateSymbol: String {
@@ -82,6 +97,7 @@ struct DisplayView: View {
 
 /// One line of text that scrolls sideways when it does not fit.
 struct Marquee: View {
+    @Environment(\.skin) private var skin
     let text: String
     @State private var textWidth: CGFloat = 0
     private let gap: CGFloat = 40
@@ -118,35 +134,8 @@ struct Marquee: View {
     private var label: some View {
         Text(text)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Theme.text)
+            .foregroundStyle(skin.text)
             .lineLimit(1)
             .fixedSize()
-    }
-}
-
-/// Segmented level bars.
-struct SpectrumView: View {
-    let levels: [Float]
-
-    var body: some View {
-        Canvas { context, size in
-            let count = levels.count
-            guard count > 0 else { return }
-            let spacing: CGFloat = 3
-            let barWidth = (size.width - spacing * CGFloat(count - 1)) / CGFloat(count)
-            let segmentHeight: CGFloat = 3
-            let segmentGap: CGFloat = 1.5
-            let rows = Int((size.height + segmentGap) / (segmentHeight + segmentGap))
-            for (index, level) in levels.enumerated() {
-                let lit = Int((CGFloat(level) * CGFloat(rows)).rounded())
-                let x = CGFloat(index) * (barWidth + spacing)
-                for row in 0..<rows {
-                    let y = size.height - CGFloat(row + 1) * (segmentHeight + segmentGap) + segmentGap
-                    let rect = CGRect(x: x, y: y, width: barWidth, height: segmentHeight)
-                    context.fill(Path(rect), with: .color(row < lit ? Theme.accent : Theme.accentDim.opacity(0.35)))
-                }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }

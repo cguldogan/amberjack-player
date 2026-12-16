@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
     /// Slider position while the user drags the seek bar.
     @State private var scrubPosition: Double?
@@ -24,7 +25,7 @@ struct ContentView: View {
         }
         .frame(width: Theme.width)
         .background(windowBackground.ignoresSafeArea())
-        .tint(Theme.accent)
+        .tint(skin.accent)
         .dropDestination(for: URL.self) { urls, _ in
             model.add(urls, playFirst: model.playlist.isEmpty)
             return true
@@ -34,11 +35,11 @@ struct ContentView: View {
     /// Fills the window, including the hidden title bar, which is where the
     /// window drags from. The name sits beside the traffic lights.
     private var windowBackground: some View {
-        Theme.background.overlay(alignment: .top) {
+        skin.background.overlay(alignment: .top) {
             Text("AMBERJACK")
                 .font(.system(size: 10, weight: .bold))
                 .tracking(3)
-                .foregroundStyle(Theme.textDim)
+                .foregroundStyle(skin.textDim)
                 .frame(height: 28)
                 .accessibilityHidden(true)
         }
@@ -61,6 +62,7 @@ struct ContentView: View {
 }
 
 struct ControlsView: View {
+    @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
 
     var body: some View {
@@ -78,7 +80,7 @@ struct ControlsView: View {
 
             Image(systemName: model.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 10))
-                .foregroundStyle(Theme.textDim)
+                .foregroundStyle(skin.textDim)
                 .frame(width: 16)
             BarSlider(value: Double(model.volume), label: "Volume", onChange: { model.volume = Float($0) })
                 .frame(minWidth: 48, maxWidth: 90)

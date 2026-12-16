@@ -9,7 +9,8 @@ struct AmberjackApp: App {
         Window("Amberjack", id: "main") {
             ContentView()
                 .environment(model)
-                .preferredColorScheme(.dark)
+                .environment(\.skin, model.skin)
+                .preferredColorScheme(model.skin.isDark ? .dark : .light)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
@@ -87,6 +88,17 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut("e")
             Toggle("Playlist", isOn: $model.showPlaylist)
                 .keyboardShortcut("l")
+            Divider()
+            Picker("Skin", selection: $model.skinID) {
+                ForEach(Skin.all) { skin in
+                    Text(skin.name).tag(skin.id)
+                }
+            }
+            Picker("Visualizer", selection: $model.visualizerStyle) {
+                ForEach(VisualizerStyle.allCases) { style in
+                    Text(style.name).tag(style)
+                }
+            }
         }
     }
 }

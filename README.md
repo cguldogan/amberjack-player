@@ -13,10 +13,12 @@ no library, no streaming and no accounts.
 - Plays the audio formats macOS can decode natively, such as MP3, AAC/M4A, FLAC, WAV and AIFF
 - Playlist with drag-and-drop of files and folders, reordering, shuffle and repeat (off / all / one)
 - 10-band equalizer with preamp
-- Spectrum display, scrolling title, elapsed or remaining time
+- Spectrum display in five styles (click it, or View → Visualizer): Bars, Mirror, Dots, Wave and Line
+- Scrolling title, elapsed or remaining time
 - Media keys, Control Center and headphone buttons
 - "Open With" from Finder, and dropping files on the Dock icon
-- Remembers the playlist, volume and equalizer between launches
+- Six colour skins (View → Skin): Amber, Phosphor, Glacier, Orchid, Graphite and the light Paper
+- Remembers the playlist, volume, equalizer, skin and visualizer between launches
 - Collapses to a compact window when the playlist and equalizer are hidden
 
 ## Keyboard
@@ -36,7 +38,7 @@ no library, no streaming and no accounts.
 | Delete | Remove the selected tracks |
 
 Double-click a track to play it. Click the time to switch between elapsed and
-remaining.
+remaining. Click the spectrum to change how it is drawn.
 
 ## Installing
 
@@ -94,6 +96,8 @@ sound, muted, through the real engine, so they need an audio output device.
 | `Amberjack/Model/Playlist.swift` | Play queue rules: next, previous, shuffle, repeat. No audio or UI |
 | `Amberjack/Model/PlayerModel.swift` | App state, persistence, Now Playing and media keys |
 | `Amberjack/UI/` | SwiftUI views |
+| `Amberjack/UI/Visualizer.swift` | The spectrum styles and how each is drawn |
+| `Amberjack/UI/Skin.swift` | The colour skins. Add one to `Skin.all` and it appears in the menu |
 | `Scripts/make-icon.swift` | Draws the app icon |
 
 State is stored in `~/Library/Application Support/Amberjack/state.json`.

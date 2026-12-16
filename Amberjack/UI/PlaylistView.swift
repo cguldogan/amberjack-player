@@ -1,16 +1,17 @@
 import SwiftUI
 
 struct PlaylistView: View {
+    @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
     @State private var selection: Set<Track.ID> = []
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Theme.stroke).frame(height: 1)
+            Rectangle().fill(skin.stroke).frame(height: 1)
             list
             footer
         }
-        .background(Theme.panel)
+        .background(skin.panel)
     }
 
     private var list: some View {
@@ -44,7 +45,7 @@ struct PlaylistView: View {
             if model.playlist.isEmpty {
                 Text("Drop audio files or folders here")
                     .font(.system(size: 12))
-                    .foregroundStyle(Theme.textDim)
+                    .foregroundStyle(skin.textDim)
             }
         }
     }
@@ -67,11 +68,11 @@ struct PlaylistView: View {
             Text(summary)
                 .font(.system(size: 10, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(Theme.textDim)
+                .foregroundStyle(skin.textDim)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Theme.background)
+        .background(skin.background)
     }
 
     private var summary: String {
@@ -91,6 +92,7 @@ struct PlaylistView: View {
 }
 
 private struct PlaylistRow: View {
+    @Environment(\.skin) private var skin
     let number: Int
     let track: Track
     let isCurrent: Bool
@@ -100,17 +102,17 @@ private struct PlaylistRow: View {
         HStack(spacing: 8) {
             Text("\(number).")
                 .monospacedDigit()
-                .foregroundStyle(isCurrent ? Theme.accent : Theme.textDim)
+                .foregroundStyle(isCurrent ? skin.accent : skin.textDim)
                 .frame(minWidth: 24, alignment: .trailing)
             Text(track.displayTitle)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .strikethrough(isUnplayable)
-                .foregroundStyle(isCurrent ? Theme.accent : Theme.text)
+                .foregroundStyle(isCurrent ? skin.accent : skin.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(track.duration.map(TimeFormat.clock) ?? "")
                 .monospacedDigit()
-                .foregroundStyle(isCurrent ? Theme.accent : Theme.textDim)
+                .foregroundStyle(isCurrent ? skin.accent : skin.textDim)
         }
         .font(.system(size: 12, weight: isCurrent ? .semibold : .regular))
         .opacity(isUnplayable ? 0.5 : 1)

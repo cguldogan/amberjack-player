@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct EqualizerView: View {
+    @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
 
     var body: some View {
@@ -16,11 +17,11 @@ struct EqualizerView: View {
                 Spacer()
                 Text("±12 dB")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Theme.textDim)
+                    .foregroundStyle(skin.textDim)
             }
             HStack(alignment: .top, spacing: 0) {
                 band("PRE", value: $model.preamp, label: "Preamp")
-                Rectangle().fill(Theme.stroke)
+                Rectangle().fill(skin.stroke)
                     .frame(width: 1, height: 84)
                     .padding(.horizontal, 4)
                 ForEach(AudioEngine.eqFrequencies.indices, id: \.self) { index in
@@ -31,8 +32,8 @@ struct EqualizerView: View {
             .opacity(model.eqEnabled ? 1 : 0.45)
         }
         .padding(12)
-        .background(Theme.background)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+        .background(skin.background)
+        .overlay(alignment: .top) { Rectangle().fill(skin.stroke).frame(height: 1) }
     }
 
     private func band(_ name: String, value: Binding<Float>, label: String) -> some View {
@@ -41,7 +42,7 @@ struct EqualizerView: View {
                 .frame(height: 84)
             Text(name)
                 .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(Theme.textDim)
+                .foregroundStyle(skin.textDim)
         }
         .frame(maxWidth: .infinity)
     }

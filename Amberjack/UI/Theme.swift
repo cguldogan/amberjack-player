@@ -2,16 +2,6 @@ import SwiftUI
 
 enum Theme {
     static let width: CGFloat = 420
-
-    static let background = Color(hex: 0x1D1E22)
-    static let panel = Color(hex: 0x0C0D0E)
-    static let key = Color(hex: 0x2B2D33)
-    static let keyPressed = Color(hex: 0x3A3D45)
-    static let stroke = Color.white.opacity(0.08)
-    static let accent = Color(hex: 0xFFB13B)
-    static let accentDim = Color(hex: 0xFFB13B).opacity(0.22)
-    static let text = Color(hex: 0xE8E6E1)
-    static let textDim = Color(hex: 0x8B8D94)
 }
 
 extension Color {
@@ -29,20 +19,31 @@ struct KeyButtonStyle: ButtonStyle {
     var isOn = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(isOn ? Theme.accent : Theme.text)
-            .padding(.horizontal, 2)
-            .frame(minWidth: 28, minHeight: 26)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(configuration.isPressed ? Theme.keyPressed : Theme.key)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(isOn ? Theme.accent.opacity(0.5) : Theme.stroke)
-            )
-            .contentShape(Rectangle())
+        Key(configuration: configuration, isOn: isOn)
+    }
+
+    /// A view of its own, so that it can read the skin from the environment.
+    private struct Key: View {
+        @Environment(\.skin) private var skin
+        let configuration: Configuration
+        let isOn: Bool
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isOn ? skin.accent : skin.text)
+                .padding(.horizontal, 2)
+                .frame(minWidth: 28, minHeight: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(configuration.isPressed ? skin.keyPressed : skin.key)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(isOn ? skin.accent.opacity(0.5) : skin.stroke)
+                )
+                .contentShape(Rectangle())
+        }
     }
 }
 

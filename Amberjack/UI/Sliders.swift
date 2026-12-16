@@ -3,6 +3,7 @@ import SwiftUI
 /// A thin horizontal slider over 0...1. `onChange` fires while dragging,
 /// `onCommit` once when the drag ends.
 struct BarSlider: View {
+    @Environment(\.skin) private var skin
     let value: Double
     let label: String
     var onChange: (Double) -> Void = { _ in }
@@ -13,11 +14,11 @@ struct BarSlider: View {
             let width = geometry.size.width
             let fraction = min(max(value, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.panel)
+                Capsule().fill(skin.panel)
                     .frame(height: 5)
-                Capsule().fill(Theme.accent)
+                Capsule().fill(skin.accent)
                     .frame(width: max(5, width * fraction), height: 5)
-                Circle().fill(Theme.text)
+                Circle().fill(skin.text)
                     .frame(width: 11, height: 11)
                     .offset(x: (width - 11) * fraction)
             }
@@ -45,6 +46,7 @@ struct BarSlider: View {
 
 /// A vertical gain slider, snapping to the centre near zero.
 struct GainSlider: View {
+    @Environment(\.skin) private var skin
     @Binding var value: Float
     let range: ClosedRange<Float>
     let label: String
@@ -55,12 +57,12 @@ struct GainSlider: View {
             let span = range.upperBound - range.lowerBound
             let fraction = CGFloat((value - range.lowerBound) / span)
             ZStack(alignment: .top) {
-                Capsule().fill(Theme.panel)
+                Capsule().fill(skin.panel)
                     .frame(width: 4)
-                Rectangle().fill(Theme.stroke)
+                Rectangle().fill(skin.stroke)
                     .frame(width: 12, height: 1)
                     .offset(y: height / 2)
-                RoundedRectangle(cornerRadius: 2).fill(value == 0 ? Theme.text : Theme.accent)
+                RoundedRectangle(cornerRadius: 2).fill(value == 0 ? skin.text : skin.accent)
                     .frame(width: 16, height: 8)
                     .offset(y: (height - 8) * (1 - fraction))
             }

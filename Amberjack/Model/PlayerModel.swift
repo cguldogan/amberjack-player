@@ -39,6 +39,11 @@ final class PlayerModel {
     var showPlaylist: Bool { didSet { scheduleSave() } }
     var showEqualizer: Bool { didSet { scheduleSave() } }
     var showRemaining: Bool { didSet { scheduleSave() } }
+    /// The id of the chosen colour skin.
+    var skinID: String { didSet { scheduleSave() } }
+    var skin: Skin { Skin.named(skinID) }
+    /// How the spectrum is drawn. Clicking the spectrum steps through the styles.
+    var visualizerStyle: VisualizerStyle { didSet { scheduleSave() } }
 
     @ObservationIgnored private let engine = AudioEngine()
     @ObservationIgnored private var targetLevels = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount)
@@ -63,6 +68,8 @@ final class PlayerModel {
         showPlaylist = saved?.showPlaylist ?? true
         showEqualizer = saved?.showEqualizer ?? false
         showRemaining = saved?.showRemaining ?? false
+        skinID = Skin.named(saved?.skinID).id
+        visualizerStyle = VisualizerStyle.named(saved?.visualizerStyle)
 
         engine.volume = volume
         engine.eqEnabled = eqEnabled
@@ -344,7 +351,9 @@ final class PlayerModel {
             eqGains: eqGains,
             showPlaylist: showPlaylist,
             showEqualizer: showEqualizer,
-            showRemaining: showRemaining
+            showRemaining: showRemaining,
+            skinID: skinID,
+            visualizerStyle: visualizerStyle.rawValue
         ).save()
     }
 
@@ -414,7 +423,7 @@ final class PlayerModel {
 }
 
 /// What is kept between launches, as JSON in Application Support.
-private struct SavedState: Codable {
+struct SavedState: Codable {
     var tracks: [Track]
     var currentID: Track.ID?
     var shuffle: Bool
@@ -426,6 +435,10 @@ private struct SavedState: Codable {
     var showPlaylist: Bool
     var showEqualizer: Bool
     var showRemaining: Bool
+    /// Optional so that state saved before skins existed still loads.
+    var skinID: String?
+    /// Optional for the same reason; a raw value of `VisualizerStyle`.
+    var visualizerStyle: String?
 
     private static var fileURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
