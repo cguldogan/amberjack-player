@@ -123,26 +123,21 @@ sound, muted, through the real engine, so they need an audio output device.
 
 ### Releasing
 
-The version is `MARKETING_VERSION` in `project.yml`; `Info.plist` takes it
-from there.
+Every push to `main` is released. The Release workflow
+(`.github/workflows/release.yml`) builds the disk image, tags the commit and
+publishes a GitHub Release with the image, its `.sha256` file and generated
+notes. There is nothing to tag or bump by hand.
 
-1. Set `MARKETING_VERSION` to the new version, raise
-   `CURRENT_PROJECT_VERSION`, and commit that to `main`.
-2. Tag the commit with the same version and a `v` in front, then push the tag:
+The version is `<major>.<minor>.<patch>`. Major and minor come from
+`MARKETING_VERSION` in `project.yml`; the workflow sets the patch number, and
+the build number, to the number of commits on `main`, so every commit gets
+its own, higher version. To start a new major or minor version, change
+`MARKETING_VERSION` and push; its patch part is ignored. A local build keeps
+the version written in `project.yml`.
 
-   ```sh
-   git tag v1.2.3
-   git push origin v1.2.3
-   ```
-
-The Release workflow (`.github/workflows/release.yml`) then builds the disk
-image and publishes a GitHub Release with the image, its `.sha256` file and
-generated notes. It stops without publishing if the tag and the app version
-differ.
-
-The workflow also builds the image on every push to `main`, without
-publishing; the image is kept as a workflow artifact. To try a build of
-another branch the same way, run the workflow by hand from the Actions tab.
+To try a build without publishing, for `main` or
+another branch, run the workflow by hand from the Actions tab; the image is
+kept as a workflow artifact.
 
 ## How it is put together
 

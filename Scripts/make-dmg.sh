@@ -2,6 +2,8 @@
 # Builds a Release app and packs it into dist/Amberjack-<version>.dmg, with
 # its checksum in dist/Amberjack-<version>.dmg.sha256.
 # Usage: Scripts/make-dmg.sh   (run from the repository root)
+# The version comes from project.yml. Set AMBERJACK_VERSION, and optionally
+# AMBERJACK_BUILD, to build another one; the Release workflow does.
 set -eu
 
 stage=$(mktemp -d)
@@ -10,9 +12,14 @@ trap 'rm -rf "$stage" "$log"' EXIT
 
 xcodegen generate
 
+# Only settings given on the xcodebuild command line override the project's.
+set --
+[ -z "${AMBERJACK_VERSION:-}" ] || set -- "$@" "MARKETING_VERSION=$AMBERJACK_VERSION"
+[ -z "${AMBERJACK_BUILD:-}" ] || set -- "$@" "CURRENT_PROJECT_VERSION=$AMBERJACK_BUILD"
+
 # The app is not code signed; see project.yml.
 if ! xcodebuild -project Amberjack.xcodeproj -scheme Amberjack -configuration Release \
-    -derivedDataPath build ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build >"$log" 2>&1
+    -derivedDataPath build ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO "$@" build >"$log" 2>&1
 then
     grep -E "error|warning: unable|BUILD" "$log" >&2 || tail -n 40 "$log" >&2
     echo "make-dmg: xcodebuild failed" >&2
