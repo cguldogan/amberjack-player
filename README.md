@@ -38,6 +38,23 @@ no library, no streaming and no accounts.
 Double-click a track to play it. Click the time to switch between elapsed and
 remaining.
 
+## Installing
+
+Download `Amberjack-<version>.dmg` from the
+[Releases](https://github.com/cguldogan/amberjack-player/releases) page, open
+it and drag Amberjack to Applications. It runs on Apple silicon and Intel Macs
+with macOS 14 or later.
+
+The app is not signed or notarized, so macOS blocks the first launch. Open it
+once, dismiss the warning, then go to System Settings → Privacy & Security and
+click **Open Anyway**. Alternatively, clear the quarantine flag yourself:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Amberjack.app
+```
+
+If you would rather not trust a downloaded binary, build it from source.
+
 ## Building
 
 Requirements: macOS 14 or later, a recent Xcode with Swift 6 (developed and
@@ -52,9 +69,12 @@ open build/Build/Products/Release/Amberjack.app
 
 Or run `xcodegen generate`, open `Amberjack.xcodeproj` and press Run.
 
-The project is signed ad hoc ("Sign to Run Locally"), so no Apple developer
-account is needed. The Xcode project is generated from `project.yml` and is not
+Code signing is turned off, so no Apple developer account is needed. The Xcode
+project is generated from `project.yml` and is not
 checked in.
+
+To make the disk image, run `Scripts/make-dmg.sh`; it writes
+`dist/Amberjack-<version>.dmg`.
 
 ### Tests
 
