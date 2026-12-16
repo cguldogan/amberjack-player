@@ -1,0 +1,102 @@
+import SwiftUI
+
+@main
+struct AmberjackApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model = PlayerModel.shared
+
+    var body: some Scene {
+        Window("Amberjack", id: "main") {
+            ContentView()
+                .environment(model)
+                .preferredColorScheme(.dark)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentSize)
+        .commands {
+            PlayerCommands(model: model)
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var keyMonitor: Any?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // The playlist swallows a bare Space before the menu shortcut sees it,
+        // so play/pause is caught here, ahead of whichever view has focus.
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard event.charactersIgnoringModifiers == " ", modifiers.isEmpty,
+                  let window = event.window, window.attachedSheet == nil, !(window is NSPanel),
+                  !(window.firstResponder is NSText) else { return event }
+            PlayerModel.shared.togglePlayPause()
+            return nil
+        }
+    }
+
+    /// Files opened from Finder, "Open With", or dropped on the Dock icon.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        PlayerModel.shared.add(urls, playFirst: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        PlayerModel.shared.saveNow()
+    }
+}
+
+struct PlayerCommands: Commands {
+    @Bindable var model: PlayerModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Add Files or Folders…") { model.openFiles() }
+                .keyboardShortcut("o")
+        }
+        CommandMenu("Playback") {
+            Button(model.state == .playing ? "Pause" : "Play") { model.togglePlayPause() }
+                .keyboardShortcut(.space, modifiers: [])
+            Button("Stop") { model.stop() }
+                .keyboardShortcut(".")
+            Divider()
+            Button("Next Track") { model.next() }
+                .keyboardShortcut(.rightArrow)
+            Button("Previous Track") { model.previous() }
+                .keyboardShortcut(.leftArrow)
+            Button("Forward 5 Seconds") { model.seek(by: 5) }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .shift])
+            Button("Back 5 Seconds") { model.seek(by: -5) }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .shift])
+            Divider()
+            Button("Volume Up") { model.adjustVolume(by: 0.05) }
+                .keyboardShortcut(.upArrow)
+            Button("Volume Down") { model.adjustVolume(by: -0.05) }
+                .keyboardShortcut(.downArrow)
+            Divider()
+            Toggle("Shuffle", isOn: Binding(get: { model.playlist.shuffle }, set: { _ in model.toggleShuffle() }))
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+            Button("Repeat: \(model.playlist.repeatMode.label)") { model.cycleRepeat() }
+                .keyboardShortcut("r")
+        }
+        CommandGroup(after: .toolbar) {
+            Toggle("Equalizer", isOn: $model.showEqualizer)
+                .keyboardShortcut("e")
+            Toggle("Playlist", isOn: $model.showPlaylist)
+                .keyboardShortcut("l")
+        }
+    }
+}
+
+extension RepeatMode {
+    var label: String {
+        switch self {
+        case .off: "Off"
+        case .all: "All"
+        case .one: "One"
+        }
+    }
+}
