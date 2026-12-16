@@ -165,7 +165,7 @@ struct PlaylistPicker: View {
     }
 }
 
-/// Create, rename, delete, import and export. Used by the menu on the playlist
+/// Create, rename, delete, import, export and the folder order. Used by the menu on the playlist
 /// name; the Playlist menu in the menu bar has the same commands.
 struct PlaylistActions: View {
     let model: PlayerModel
@@ -179,5 +179,14 @@ struct PlaylistActions: View {
         Button("Import Playlist…") { model.importPlaylists() }
         Button("Export Playlist…") { model.exportPlaylist() }
             .disabled(model.playlist.isEmpty)
+        Divider()
+        Picker("Order Added Folders By", selection: Binding(
+            get: { model.folderOrder },
+            set: { model.folderOrder = $0 }
+        )) {
+            ForEach(FolderOrder.allCases) { order in
+                Text(order.name).tag(order)
+            }
+        }
     }
 }

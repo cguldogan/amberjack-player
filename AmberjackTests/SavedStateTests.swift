@@ -38,6 +38,25 @@ final class SavedStateTests: XCTestCase {
         XCTAssertEqual(VisualizerStyle.named(loaded.visualizerStyle), .bars)
     }
 
+    func testFolderOrderSurvivesARoundTrip() throws {
+        var saved = state(visualizerStyle: nil)
+        XCTAssertEqual(FolderOrder.named(saved.folderOrder), .filename)
+        saved.folderOrder = FolderOrder.trackNumber.rawValue
+
+        let data = try JSONEncoder().encode(saved)
+        let loaded = try JSONDecoder().decode(SavedState.self, from: data)
+        XCTAssertEqual(FolderOrder.named(loaded.folderOrder), .trackNumber)
+    }
+
+    /// State written before the folder order existed has no such key.
+    func testStateWithoutAFolderOrderStillLoads() throws {
+        let data = try JSONEncoder().encode(state(visualizerStyle: nil))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(json["folderOrder"])
+        let loaded = try JSONDecoder().decode(SavedState.self, from: data)
+        XCTAssertEqual(FolderOrder.named(loaded.folderOrder), .filename)
+    }
+
     /// State written before named playlists existed has only one track list.
     func testStateWithoutPlaylistsBecomesOnePlaylist() throws {
         var old = state(visualizerStyle: nil)

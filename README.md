@@ -14,6 +14,7 @@ Website: <https://cguldogan.github.io/amberjack-player/>
 
 - Plays the audio formats macOS can decode natively, such as MP3, AAC/M4A, FLAC, WAV and AIFF
 - Playlist with drag-and-drop of files and folders, reordering, shuffle and repeat (off / all / one)
+- Adds a dropped album folder by file name or by the track numbers in the tags (Playlist → Order Added Folders By)
 - Named playlists: keep as many as you like and switch between them from the playlist's title or the Playlist menu
 - Imports and exports `.m3u` / `.m3u8` playlist files
 - 10-band equalizer with preamp
@@ -22,7 +23,7 @@ Website: <https://cguldogan.github.io/amberjack-player/>
 - Media keys, Control Center and headphone buttons
 - "Open With" from Finder, and dropping files on the Dock icon
 - Six colour skins (View → Skin): Amber, Phosphor, Glacier, Orchid, Graphite and the light Paper
-- Remembers the playlists, volume, equalizer, skin and visualizer between launches
+- Remembers the playlists, volume, equalizer, skin, visualizer and folder order between launches
 - Collapses to a compact window when the playlist and equalizer are hidden
 
 ## Keyboard

@@ -52,6 +52,9 @@ final class PlayerModel {
     var skin: Skin { Skin.named(skinID) }
     /// How the spectrum is drawn. Clicking the spectrum steps through the styles.
     var visualizerStyle: VisualizerStyle { didSet { scheduleSave() } }
+    /// The order the files of an added folder are put in: by file name or by
+    /// the track numbers in their tags.
+    var folderOrder: FolderOrder { didSet { scheduleSave() } }
 
     @ObservationIgnored private let engine = AudioEngine()
     @ObservationIgnored private var targetLevels = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount)
@@ -88,6 +91,7 @@ final class PlayerModel {
         showRemaining = saved?.showRemaining ?? false
         skinID = Skin.named(saved?.skinID).id
         visualizerStyle = VisualizerStyle.named(saved?.visualizerStyle)
+        folderOrder = FolderOrder.named(saved?.folderOrder)
 
         engine.volume = volume
         engine.eqEnabled = eqEnabled
@@ -182,6 +186,7 @@ final class PlayerModel {
     // MARK: Playlist editing
 
     /// Adds audio files, and the audio files inside any folders, to the playlist.
+    /// The files of a folder go in the order chosen as `folderOrder`.
     /// Playlist files (`.m3u`, `.m3u8`) among them are imported as new
     /// playlists instead.
     /// Returns the task doing the work, which ends once the tags are read.
@@ -192,8 +197,9 @@ final class PlayerModel {
         // The tracks belong to the playlist that was active when they were
         // added, even if another one is chosen while the files are scanned.
         let target = library.activeID
+        let order = folderOrder
         return Task {
-            let files = await Task.detached { Self.audioFiles(in: others) }.value
+            let files = await Task.detached { await Self.audioFiles(in: others, order: order) }.value
             let tracks = files.map { Track(url: $0) }
             if !tracks.isEmpty {
                 if target == library.activeID {
@@ -573,7 +579,8 @@ final class PlayerModel {
             skinID: skinID,
             visualizerStyle: visualizerStyle.rawValue,
             playlists: library.playlists,
-            activePlaylistID: library.activeID
+            activePlaylistID: library.activeID,
+            folderOrder: folderOrder.rawValue
         ).save(to: stateURL)
     }
 
@@ -588,27 +595,42 @@ final class PlayerModel {
 
     // MARK: File helpers
 
+    /// The audio files among the given files and inside the given folders,
+    /// each folder's files in file name order.
     nonisolated static func audioFiles(in urls: [URL]) -> [URL] {
-        let fileManager = FileManager.default
+        urls.flatMap { audioFiles(at: $0).files }
+    }
+
+    /// The same, with each folder's files in the given order. Files given
+    /// singly stay where they were put.
+    nonisolated static func audioFiles(
+        in urls: [URL], order: FolderOrder,
+        position: @escaping @Sendable (URL) async -> TrackPosition = { await TrackPosition.read($0) }
+    ) async -> [URL] {
         var result: [URL] = []
         for url in urls {
-            var isDirectory: ObjCBool = false
-            guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { continue }
-            if isDirectory.boolValue {
-                let enumerator = fileManager.enumerator(
-                    at: url, includingPropertiesForKeys: [.contentTypeKey],
-                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
-                )
-                var found: [URL] = []
-                while let file = enumerator?.nextObject() as? URL {
-                    if isAudio(file) { found.append(file) }
-                }
-                result += found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-            } else if isAudio(url) {
-                result.append(url)
-            }
+            let found = audioFiles(at: url)
+            result += found.isFolder ? await order.arrange(found.files, position: position) : found.files
         }
         return result
+    }
+
+    /// The file itself when it is audio, or the audio files inside the folder
+    /// in file name order.
+    nonisolated private static func audioFiles(at url: URL) -> (files: [URL], isFolder: Bool) {
+        let fileManager = FileManager.default
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return ([], false) }
+        guard isDirectory.boolValue else { return (isAudio(url) ? [url] : [], false) }
+        let enumerator = fileManager.enumerator(
+            at: url, includingPropertiesForKeys: [.contentTypeKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        )
+        var found: [URL] = []
+        while let file = enumerator?.nextObject() as? URL {
+            if isAudio(file) { found.append(file) }
+        }
+        return (found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }, true)
     }
 
     nonisolated private static func isAudio(_ url: URL) -> Bool {
@@ -666,6 +688,8 @@ struct SavedState: Codable {
     /// older Amberjack can read the file.
     var playlists: [StoredPlaylist]? = nil
     var activePlaylistID: StoredPlaylist.ID? = nil
+    /// A raw value of `FolderOrder`. Optional so that older state still loads.
+    var folderOrder: String? = nil
 
     /// The named playlists. Older state becomes a single playlist.
     var library: PlaylistLibrary {

@@ -73,6 +73,12 @@ struct PlayerCommands: Commands {
             Button("Export Playlist…") { model.exportPlaylist() }
                 .keyboardShortcut("s")
                 .disabled(model.playlist.isEmpty)
+            Divider()
+            Picker("Order Added Folders By", selection: $model.folderOrder) {
+                ForEach(FolderOrder.allCases) { order in
+                    Text(order.name).tag(order)
+                }
+            }
             PlaylistPicker(model: model)
         }
         CommandMenu("Playback") {
