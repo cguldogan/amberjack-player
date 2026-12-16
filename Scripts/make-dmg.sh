@@ -37,7 +37,21 @@ mkdir -p dist
 name="Amberjack-$version.dmg"
 dmg="dist/$name"
 rm -f "$dmg" "$dmg.sha256"
-hdiutil create -volname "Amberjack" -srcfolder "$stage" -fs HFS+ -format UDZO -quiet "$dmg"
+# hdiutil now and then fails on a busy machine ("Resource busy"), so try a
+# few times, and show what it said when it fails.
+try=1
+until hdiutil create -volname "Amberjack" -srcfolder "$stage" -fs HFS+ -format UDZO -quiet "$dmg" 2>"$log"
+do
+    cat "$log" >&2
+    if [ "$try" -ge 3 ]; then
+        echo "make-dmg: hdiutil failed $try times" >&2
+        exit 1
+    fi
+    echo "make-dmg: hdiutil failed, trying again" >&2
+    rm -f "$dmg"
+    try=$((try + 1))
+    sleep 5
+done
 echo "Wrote $dmg"
 # Run from dist/ so the file names the image without a directory, and
 # "shasum -a 256 -c" works wherever both files are downloaded to.
