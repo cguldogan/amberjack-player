@@ -129,6 +129,15 @@ import Testing
         #expect(playlist.totalDuration == 61)
     }
 
+    @Test func fillInKeepsWhatIsAlreadyKnown() {
+        var track = Track(url: URL(fileURLWithPath: "/music/a.mp3"), title: "Old", artist: "Someone", duration: 5)
+        track.fillIn(title: nil, artist: "", duration: .nan)
+        #expect(track == Track(id: track.id, url: track.url, title: "Old", artist: "Someone", duration: 5))
+        track.fillIn(title: "New", artist: "Other", duration: 0)
+        #expect(track.displayTitle == "Other – New")
+        #expect(track.duration == 5)
+    }
+
     @Test func clockFormatting() {
         #expect(TimeFormat.clock(0) == "0:00")
         #expect(TimeFormat.clock(65.9) == "1:05")

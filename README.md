@@ -12,13 +12,15 @@ no library, no streaming and no accounts.
 
 - Plays the audio formats macOS can decode natively, such as MP3, AAC/M4A, FLAC, WAV and AIFF
 - Playlist with drag-and-drop of files and folders, reordering, shuffle and repeat (off / all / one)
+- Named playlists: keep as many as you like and switch between them from the playlist's title or the Playlist menu
+- Imports and exports `.m3u` / `.m3u8` playlist files
 - 10-band equalizer with preamp
 - Spectrum display in five styles (click it, or View → Visualizer): Bars, Mirror, Dots, Wave and Line
 - Scrolling title, elapsed or remaining time
 - Media keys, Control Center and headphone buttons
 - "Open With" from Finder, and dropping files on the Dock icon
 - Six colour skins (View → Skin): Amber, Phosphor, Glacier, Orchid, Graphite and the light Paper
-- Remembers the playlist, volume, equalizer, skin and visualizer between launches
+- Remembers the playlists, volume, equalizer, skin and visualizer between launches
 - Collapses to a compact window when the playlist and equalizer are hidden
 
 ## Keyboard
@@ -34,11 +36,29 @@ no library, no streaming and no accounts.
 | ⌘R | Cycle repeat mode |
 | ⌘E | Show or hide the equalizer |
 | ⌘L | Show or hide the playlist |
-| ⌘O | Add files or folders |
+| ⌘O | Add files, folders or playlist files |
+| ⌘N | New playlist |
+| ⇧⌘O | Import a playlist file |
+| ⌘S | Export the playlist as `.m3u8` |
 | Delete | Remove the selected tracks |
 
 Double-click a track to play it. Click the time to switch between elapsed and
 remaining. Click the spectrum to change how it is drawn.
+
+## Playlists
+
+Click the playlist's name above the track list, or use the Playlist menu, to
+switch playlists and to create, rename or delete one. Deleting a playlist never
+touches the audio files. Choosing another playlist stops playback.
+
+**Import Playlist…** reads an `.m3u` or `.m3u8` file into a new playlist named
+after the file. Dropping such a file on the window, or opening it from Finder,
+does the same. Relative paths are resolved against the playlist file's folder,
+web streams are skipped, and entries whose files are missing are kept and
+struck through when they fail to play.
+
+**Export Playlist…** writes the current playlist as extended M3U in UTF-8
+(`.m3u8`) with absolute paths, which other players can read.
 
 ## Installing
 
@@ -84,7 +104,7 @@ To make the disk image, run `Scripts/make-dmg.sh`; it writes
 xcodebuild -project Amberjack.xcodeproj -scheme Amberjack -derivedDataPath build test
 ```
 
-The playlist tests are pure logic. The audio engine tests play a short system
+The playlist, playlist library and playlist file tests are pure logic. The audio engine tests play a short system
 sound, muted, through the real engine, so they need an audio output device.
 
 ## How it is put together
@@ -94,6 +114,8 @@ sound, muted, through the real engine, so they need an audio output device.
 | `Amberjack/Audio/AudioEngine.swift` | `AVAudioEngine` playback: player → EQ → mixer, seeking, end-of-track detection |
 | `Amberjack/Audio/SpectrumAnalyzer.swift` | FFT of the playing audio into band levels (Accelerate) |
 | `Amberjack/Model/Playlist.swift` | Play queue rules: next, previous, shuffle, repeat. No audio or UI |
+| `Amberjack/Model/PlaylistLibrary.swift` | The named playlists and which one is active. No audio or UI |
+| `Amberjack/Model/PlaylistFile.swift` | Reading and writing `.m3u` / `.m3u8` files |
 | `Amberjack/Model/PlayerModel.swift` | App state, persistence, Now Playing and media keys |
 | `Amberjack/UI/` | SwiftUI views |
 | `Amberjack/UI/Visualizer.swift` | The spectrum styles and how each is drawn |
@@ -106,7 +128,8 @@ State is stored in `~/Library/Application Support/Amberjack/state.json`.
 
 - No gapless playback: there is a very short gap between tracks.
 - Only formats macOS can decode on its own are supported; no extra codecs are bundled. Files that fail to open are struck through in the playlist and skipped.
-- No playlist files (`.m3u`), no album art and no tag editing.
+- Playlist files are M3U only (no `.pls` or `.xspf`), and exported playlists use absolute paths, so they do not travel to another computer.
+- No album art and no tag editing.
 - The app is not sandboxed, so that a saved playlist can reopen its files.
 
 ## License

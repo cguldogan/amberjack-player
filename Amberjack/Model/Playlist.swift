@@ -91,9 +91,7 @@ struct Playlist: Sendable {
 
     mutating func update(id: Track.ID, title: String?, artist: String?, duration: TimeInterval?) {
         guard let index = tracks.firstIndex(where: { $0.id == id }) else { return }
-        if let title, !title.isEmpty { tracks[index].title = title }
-        if let artist, !artist.isEmpty { tracks[index].artist = artist }
-        if let duration, duration.isFinite, duration > 0 { tracks[index].duration = duration }
+        tracks[index].fillIn(title: title, artist: artist, duration: duration)
     }
 
     // MARK: Navigation

@@ -37,4 +37,34 @@ final class SavedStateTests: XCTestCase {
         let loaded = try JSONDecoder().decode(SavedState.self, from: data)
         XCTAssertEqual(VisualizerStyle.named(loaded.visualizerStyle), .bars)
     }
+
+    /// State written before named playlists existed has only one track list.
+    func testStateWithoutPlaylistsBecomesOnePlaylist() throws {
+        var old = state(visualizerStyle: nil)
+        old.currentID = old.tracks[0].id
+        let data = try JSONEncoder().encode(old)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNil(json["playlists"])
+
+        let library = try JSONDecoder().decode(SavedState.self, from: data).library
+        XCTAssertEqual(library.playlists.count, 1)
+        XCTAssertEqual(library.active.name, PlaylistLibrary.defaultName)
+        XCTAssertEqual(library.active.tracks, old.tracks)
+        XCTAssertEqual(library.active.currentID, old.currentID)
+    }
+
+    func testPlaylistsSurviveARoundTrip() throws {
+        let lists = [
+            StoredPlaylist(name: "Morning", tracks: [Track(url: URL(fileURLWithPath: "/music/2.mp3"))]),
+            StoredPlaylist(name: "Evening"),
+        ]
+        var saved = state(visualizerStyle: nil)
+        saved.playlists = lists
+        saved.activePlaylistID = lists[1].id
+
+        let data = try JSONEncoder().encode(saved)
+        let library = try JSONDecoder().decode(SavedState.self, from: data).library
+        XCTAssertEqual(library.playlists, lists)
+        XCTAssertEqual(library.activeID, lists[1].id)
+    }
 }

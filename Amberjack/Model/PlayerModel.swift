@@ -9,13 +9,21 @@ import UniformTypeIdentifiers
 @MainActor
 @Observable
 final class PlayerModel {
-    static let shared = PlayerModel()
+    static let shared: PlayerModel = {
+        let model = PlayerModel(saved: SavedState.load(from: SavedState.defaultURL), stateURL: SavedState.defaultURL)
+        RemoteCommands.register()
+        return model
+    }()
 
     enum PlaybackState: Sendable {
         case stopped, playing, paused
     }
 
+    /// The queue being played: the tracks of the active named playlist.
     private(set) var playlist: Playlist
+    /// The named playlists. The active one's tracks are in `playlist` and are
+    /// copied back here when it is saved or another playlist is chosen.
+    private(set) var library: PlaylistLibrary
     private(set) var state: PlaybackState = .stopped
     private(set) var elapsed: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
@@ -51,11 +59,21 @@ final class PlayerModel {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "io.github.cguldogan.Amberjack", category: "player")
 
-    private init() {
-        let saved = SavedState.load()
+    /// Where the state is saved. Nil keeps everything in memory.
+    @ObservationIgnored private let stateURL: URL?
+    /// Shows a problem to the user. Replaceable, so that tests are not held up
+    /// by an alert.
+    @ObservationIgnored var presentError: @MainActor (_ message: String, _ detail: String) -> Void = PlayerModel.showError
+
+    /// The app uses `shared`. Tests make their own, with state that is not
+    /// the user's.
+    init(saved: SavedState? = nil, stateURL: URL? = nil) {
+        self.stateURL = stateURL
+        let library = saved?.library ?? PlaylistLibrary()
+        self.library = library
         playlist = Playlist(
-            tracks: saved?.tracks ?? [],
-            currentID: saved?.currentID,
+            tracks: library.active.tracks,
+            currentID: library.active.currentID,
             shuffle: saved?.shuffle ?? false,
             repeatMode: saved?.repeatMode ?? .off
         )
@@ -77,7 +95,6 @@ final class PlayerModel {
         applyGains()
         engine.onFinish = { [weak self] in self?.trackFinished() }
         engine.onSpectrum = { [weak self] levels in self?.targetLevels = levels }
-        RemoteCommands.register()
     }
 
     // MARK: Transport
@@ -165,21 +182,54 @@ final class PlayerModel {
     // MARK: Playlist editing
 
     /// Adds audio files, and the audio files inside any folders, to the playlist.
-    func add(_ urls: [URL], playFirst: Bool = false) {
-        Task {
-            let files = await Task.detached { Self.audioFiles(in: urls) }.value
-            guard !files.isEmpty else { return }
+    /// Playlist files (`.m3u`, `.m3u8`) among them are imported as new
+    /// playlists instead.
+    /// Returns the task doing the work, which ends once the tags are read.
+    @discardableResult
+    func add(_ urls: [URL], playFirst: Bool = false) -> Task<Void, Never> {
+        let playlistFiles = urls.filter(PlaylistFile.isPlaylist)
+        let others = urls.filter { !PlaylistFile.isPlaylist($0) }
+        // The tracks belong to the playlist that was active when they were
+        // added, even if another one is chosen while the files are scanned.
+        let target = library.activeID
+        return Task {
+            let files = await Task.detached { Self.audioFiles(in: others) }.value
             let tracks = files.map { Track(url: $0) }
-            playlist.append(tracks)
-            if playFirst, let first = tracks.first { play(first.id) }
-            scheduleSave()
-            for track in tracks {
-                let tags = await Self.readTags(track.url)
+            if !tracks.isEmpty {
+                if target == library.activeID {
+                    playlist.append(tracks)
+                    if playFirst, playlistFiles.isEmpty, let first = tracks.first { play(first.id) }
+                } else {
+                    library.append(tracks, to: target)
+                }
+                scheduleSave()
+            }
+            var imports: [Task<Void, Never>] = []
+            for (index, file) in playlistFiles.enumerated() {
+                if let task = importPlaylist(from: file, play: playFirst && index == playlistFiles.count - 1) {
+                    imports.append(task)
+                }
+            }
+            await readTags(for: tracks, in: target)
+            for task in imports { await task.value }
+        }
+    }
+
+    /// Reads the tags of the given tracks into the playlist they are in.
+    private func readTags(for tracks: [Track], in target: StoredPlaylist.ID) async {
+        for track in tracks {
+            // Skip files that are not there, such as playlist entries for a
+            // drive that is not connected.
+            guard FileManager.default.fileExists(atPath: track.url.path) else { continue }
+            let tags = await Self.readTags(track.url)
+            if target == library.activeID {
                 playlist.update(id: track.id, title: tags.title, artist: tags.artist, duration: tags.duration)
                 if track.id == playlist.currentID { updateNowPlaying() }
+            } else {
+                library.updateTrack(track.id, in: target, title: tags.title, artist: tags.artist, duration: tags.duration)
             }
-            scheduleSave()
         }
+        if !tracks.isEmpty { scheduleSave() }
     }
 
     func openFiles() {
@@ -187,8 +237,8 @@ final class PlayerModel {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
         panel.canChooseFiles = true
-        panel.allowedContentTypes = [.audio, .folder]
-        panel.message = "Choose audio files or folders to add to the playlist"
+        panel.allowedContentTypes = [.audio, .folder, .m3uPlaylist]
+        panel.message = "Choose audio files, folders or playlist files to add"
         panel.prompt = "Add"
         guard panel.runModal() == .OK else { return }
         add(panel.urls, playFirst: state != .playing)
@@ -216,6 +266,173 @@ final class PlayerModel {
     func moveTracks(fromOffsets offsets: IndexSet, toOffset destination: Int) {
         playlist.move(fromOffsets: offsets, toOffset: destination)
         scheduleSave()
+    }
+
+    // MARK: Named playlists
+
+    /// Makes another playlist the one shown and played. Playback stops, since
+    /// the track that was playing is not in the new queue.
+    func switchPlaylist(to id: StoredPlaylist.ID) {
+        guard id != library.activeID else { return }
+        storeActivePlaylist()
+        guard library.activate(id) != nil else { return }
+        loadActivePlaylist()
+    }
+
+    /// Asks for a name and starts a new, empty playlist.
+    func newPlaylist() {
+        guard let name = Self.askForName(
+            title: "New Playlist", button: "Create",
+            suggestion: library.uniqueName(PlaylistLibrary.defaultName)
+        ) else { return }
+        createPlaylist(named: name)
+    }
+
+    /// Starts a new, empty playlist and switches to it.
+    func createPlaylist(named name: String) {
+        storeActivePlaylist()
+        let created = library.add(name: name)
+        library.activate(created.id)
+        loadActivePlaylist()
+    }
+
+    func renameActivePlaylist() {
+        let active = library.active
+        guard let name = Self.askForName(
+            title: "Rename “\(active.name)”", button: "Rename", suggestion: active.name
+        ) else { return }
+        renameActivePlaylist(to: name)
+    }
+
+    func renameActivePlaylist(to name: String) {
+        library.rename(library.activeID, to: name)
+        scheduleSave()
+    }
+
+    /// Deletes the active playlist, after asking when it has tracks in it.
+    /// The audio files themselves are never touched.
+    func deleteActivePlaylist() {
+        guard library.canDelete else { return }
+        let active = library.active
+        if !playlist.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Delete the playlist “\(active.name)”?"
+            alert.informativeText = "The audio files stay where they are."
+            alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        removeActivePlaylist()
+    }
+
+    /// Deletes the active playlist without asking, and switches to its
+    /// neighbour. Does nothing when it is the only playlist.
+    func removeActivePlaylist() {
+        guard library.remove(library.activeID) else { return }
+        loadActivePlaylist()
+    }
+
+    /// Asks for `.m3u` / `.m3u8` files and imports each as a new playlist.
+    func importPlaylists() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.m3uPlaylist]
+        panel.message = "Choose playlist files to import"
+        panel.prompt = "Import"
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls { importPlaylist(from: url) }
+    }
+
+    /// Imports a playlist file as a new playlist named after the file, and
+    /// switches to it. Returns the task reading the tracks' tags, or nil when
+    /// the file could not be imported.
+    @discardableResult
+    func importPlaylist(from url: URL, play: Bool = false) -> Task<Void, Never>? {
+        let tracks: [Track]
+        do {
+            tracks = try PlaylistFile.read(url)
+        } catch {
+            log.error("Cannot read \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            presentError("“\(url.lastPathComponent)” could not be imported.", error.localizedDescription)
+            return nil
+        }
+        guard !tracks.isEmpty else {
+            presentError(
+                "“\(url.lastPathComponent)” could not be imported.",
+                "It does not list any audio files. Web streams are not supported."
+            )
+            return nil
+        }
+        storeActivePlaylist()
+        let imported = library.add(name: url.deletingPathExtension().lastPathComponent, tracks: tracks)
+        library.activate(imported.id)
+        loadActivePlaylist()
+        if play { self.play() }
+        return Task { await readTags(for: tracks, in: imported.id) }
+    }
+
+    /// Asks where to save and writes the active playlist as an `.m3u8` file.
+    func exportPlaylist() {
+        guard !playlist.isEmpty else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.m3uPlaylist]
+        panel.nameFieldStringValue = library.active.name.replacing("/", with: "-") + ".m3u8"
+        panel.message = "Export the playlist as an M3U file"
+        panel.prompt = "Export"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        exportPlaylist(to: url)
+    }
+
+    /// Writes the active playlist as an M3U file.
+    func exportPlaylist(to url: URL) {
+        do {
+            try PlaylistFile.write(playlist.tracks, to: url)
+        } catch {
+            log.error("Cannot write \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            presentError("The playlist could not be exported.", error.localizedDescription)
+        }
+    }
+
+    private func storeActivePlaylist() {
+        library.store(tracks: playlist.tracks, currentID: playlist.currentID)
+    }
+
+    /// Puts the library's active playlist into the queue, replacing what was there.
+    private func loadActivePlaylist() {
+        stop()
+        let active = library.active
+        playlist = Playlist(
+            tracks: active.tracks, currentID: active.currentID,
+            shuffle: playlist.shuffle, repeatMode: playlist.repeatMode
+        )
+        unplayable = []
+        duration = 0
+        formatInfo = ""
+        scheduleSave()
+    }
+
+    private static func askForName(title: String, button: String, suggestion: String) -> String? {
+        let field = NSTextField(string: suggestion)
+        field.frame = NSRect(x: 0, y: 0, width: 240, height: 24)
+        field.placeholderString = "Name"
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.accessoryView = field
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+
+    private static func showError(_ message: String, _ detail: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = message
+        alert.informativeText = detail
+        alert.runModal()
     }
 
     // MARK: Playback internals
@@ -340,6 +557,7 @@ final class PlayerModel {
     func saveNow() {
         saveTask?.cancel()
         saveTask = nil
+        storeActivePlaylist()
         SavedState(
             tracks: playlist.tracks,
             currentID: playlist.currentID,
@@ -353,8 +571,10 @@ final class PlayerModel {
             showEqualizer: showEqualizer,
             showRemaining: showRemaining,
             skinID: skinID,
-            visualizerStyle: visualizerStyle.rawValue
-        ).save()
+            visualizerStyle: visualizerStyle.rawValue,
+            playlists: library.playlists,
+            activePlaylistID: library.activeID
+        ).save(to: stateURL)
     }
 
     private func scheduleSave() {
@@ -392,6 +612,7 @@ final class PlayerModel {
     }
 
     nonisolated private static func isAudio(_ url: URL) -> Bool {
+        if PlaylistFile.isPlaylist(url) { return false }
         let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
             ?? UTType(filenameExtension: url.pathExtension)
         return type?.conforms(to: .audio) ?? false
@@ -439,20 +660,36 @@ struct SavedState: Codable {
     var skinID: String?
     /// Optional for the same reason; a raw value of `VisualizerStyle`.
     var visualizerStyle: String?
+    /// Every named playlist, the active one included. Optional because state
+    /// saved before named playlists existed has only `tracks` and `currentID`,
+    /// which are still written, as a copy of the active playlist, so that an
+    /// older Amberjack can read the file.
+    var playlists: [StoredPlaylist]? = nil
+    var activePlaylistID: StoredPlaylist.ID? = nil
 
-    private static var fileURL: URL? {
+    /// The named playlists. Older state becomes a single playlist.
+    var library: PlaylistLibrary {
+        guard let playlists, !playlists.isEmpty else {
+            return PlaylistLibrary(playlists: [
+                StoredPlaylist(name: PlaylistLibrary.defaultName, tracks: tracks, currentID: currentID)
+            ])
+        }
+        return PlaylistLibrary(playlists: playlists, activeID: activePlaylistID)
+    }
+
+    static var defaultURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent("Amberjack", isDirectory: true)
             .appendingPathComponent("state.json")
     }
 
-    static func load() -> SavedState? {
+    static func load(from fileURL: URL?) -> SavedState? {
         guard let fileURL, let data = try? Data(contentsOf: fileURL) else { return nil }
         return try? JSONDecoder().decode(SavedState.self, from: data)
     }
 
-    func save() {
-        guard let fileURL = Self.fileURL, let data = try? JSONEncoder().encode(self) else { return }
+    func save(to fileURL: URL?) {
+        guard let fileURL, let data = try? JSONEncoder().encode(self) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
     }

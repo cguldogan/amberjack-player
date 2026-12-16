@@ -58,6 +58,20 @@ struct PlayerCommands: Commands {
             Button("Add Files or Folders…") { model.openFiles() }
                 .keyboardShortcut("o")
         }
+        CommandMenu("Playlist") {
+            Button("New Playlist…") { model.newPlaylist() }
+                .keyboardShortcut("n")
+            Button("Rename…") { model.renameActivePlaylist() }
+            Button("Delete") { model.deleteActivePlaylist() }
+                .disabled(!model.library.canDelete)
+            Divider()
+            Button("Import Playlist…") { model.importPlaylists() }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("Export Playlist…") { model.exportPlaylist() }
+                .keyboardShortcut("s")
+                .disabled(model.playlist.isEmpty)
+            PlaylistPicker(model: model)
+        }
         CommandMenu("Playback") {
             Button(model.state == .playing ? "Pause" : "Play") { model.togglePlayPause() }
                 .keyboardShortcut(.space, modifiers: [])

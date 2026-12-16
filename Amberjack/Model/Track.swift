@@ -16,6 +16,13 @@ struct Track: Identifiable, Codable, Hashable, Sendable {
         self.duration = duration
     }
 
+    /// Fills in what was read from the file. Missing and empty values are ignored.
+    mutating func fillIn(title: String?, artist: String?, duration: TimeInterval?) {
+        if let title, !title.isEmpty { self.title = title }
+        if let artist, !artist.isEmpty { self.artist = artist }
+        if let duration, duration.isFinite, duration > 0 { self.duration = duration }
+    }
+
     /// "Artist – Title" when the artist is known, otherwise just the title.
     var displayTitle: String {
         if let artist, !artist.isEmpty { return "\(artist) – \(title)" }
