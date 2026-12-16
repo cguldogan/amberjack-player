@@ -54,6 +54,9 @@ struct PlayerCommands: Commands {
     @Bindable var model: PlayerModel
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About Amberjack") { About.show() }
+        }
         CommandGroup(replacing: .newItem) {
             Button("Add Files or Folders…") { model.openFiles() }
                 .keyboardShortcut("o")

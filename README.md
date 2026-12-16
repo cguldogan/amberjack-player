@@ -6,6 +6,8 @@ Amberjack is for people who miss the compact desktop players of the late 1990s:
 one little window, a playlist, an equalizer, and nothing to sign in to. It has
 no library, no streaming and no accounts.
 
+Website: <https://cguldogan.github.io/amberjack-player/>
+
 ![Amberjack playing a track](docs/screenshot.png)
 
 ## Features

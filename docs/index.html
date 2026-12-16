@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amberjack: a small music player for macOS</title>
+<meta name="description" content="Amberjack is a small, no-nonsense music player for macOS: one little window, a playlist and an equalizer. No library, no streaming, no accounts. Free and open source.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#1D1E22" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ECE9E2" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Amberjack: a small music player for macOS">
+<meta property="og:description" content="One little window, a playlist and an equalizer. No library, no streaming, no accounts.">
+<meta property="og:url" content="https://cguldogan.github.io/amberjack-player/">
+<meta property="og:image" content="https://cguldogan.github.io/amberjack-player/screenshot.png">
+<link rel="canonical" href="https://cguldogan.github.io/amberjack-player/">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#top" aria-label="Amberjack, top of page">
+      <img src="icon.png" width="28" height="28" alt="">
+      <span>Amberjack</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#keyboard">Keyboard</a>
+      <a href="https://github.com/cguldogan/amberjack-player">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero wrap" id="top">
+  <div class="hero-text">
+    <img class="hero-icon" src="icon.png" width="96" height="96" alt="Amberjack app icon">
+    <h1>Drop files in, press play.</h1>
+    <p class="lede">Amberjack is a small, no-nonsense music player for macOS, for people who miss the compact desktop players of the late 1990s: one little window, a playlist, an equalizer, and nothing to sign in to.</p>
+    <p class="actions">
+      <a class="button primary" href="https://github.com/cguldogan/amberjack-player/releases/latest">Download for macOS</a>
+      <a class="button" href="https://github.com/cguldogan/amberjack-player">Source on GitHub</a>
+    </p>
+    <p class="fine">macOS 14 or later · Apple silicon and Intel · Free, MIT licensed</p>
+  </div>
+  <figure class="hero-shot">
+    <img src="screenshot.png" width="1064" height="1028" alt="The Amberjack window in the Amber skin: a time display and bar spectrum above the transport keys, with a four-track playlist below.">
+  </figure>
+</section>
+
+<section class="strip" aria-label="What Amberjack leaves out">
+  <ul class="wrap nots">
+    <li><span class="led" aria-hidden="true"></span>No library</li>
+    <li><span class="led" aria-hidden="true"></span>No streaming</li>
+    <li><span class="led" aria-hidden="true"></span>No accounts</li>
+  </ul>
+</section>
+
+<section class="wrap block" id="features">
+  <h2>Features</h2>
+  <ul class="cards">
+    <li>
+      <h3>Plays what macOS plays</h3>
+      <p>The audio formats macOS can decode natively, such as MP3, AAC/M4A, FLAC, WAV and AIFF.</p>
+    </li>
+    <li>
+      <h3>A playlist that takes drops</h3>
+      <p>Drag in files and folders, reorder them, and use shuffle and repeat (off, all or one).</p>
+    </li>
+    <li>
+      <h3>Named playlists</h3>
+      <p>Keep as many as you like and switch between them from the playlist's title or the Playlist menu.</p>
+    </li>
+    <li>
+      <h3>M3U import and export</h3>
+      <p>Reads <code>.m3u</code> and <code>.m3u8</code> playlist files and exports the current playlist as <code>.m3u8</code>.</p>
+    </li>
+    <li>
+      <h3>10-band equalizer</h3>
+      <p>Ten bands and a preamp, shown or hidden with a key.</p>
+    </li>
+    <li>
+      <h3>Spectrum in five styles</h3>
+      <p>Bars, Mirror, Dots, Wave and Line. Click the display to change how it is drawn.</p>
+    </li>
+    <li>
+      <h3>A proper display</h3>
+      <p>Scrolling title, and elapsed or remaining time: click the time to switch.</p>
+    </li>
+    <li>
+      <h3>Media keys</h3>
+      <p>Works with the media keys, Control Center and headphone buttons.</p>
+    </li>
+    <li>
+      <h3>Fits into Finder</h3>
+      <p>"Open With" from Finder, and dropping files on the Dock icon.</p>
+    </li>
+    <li>
+      <h3>Remembers where you were</h3>
+      <p>The playlists, volume, equalizer, skin and visualizer are kept between launches.</p>
+    </li>
+    <li>
+      <h3>Gets out of the way</h3>
+      <p>Collapses to a compact window when the playlist and equalizer are hidden.</p>
+    </li>
+  </ul>
+</section>
+
+<section class="wrap block" id="skins">
+  <h2>Six colour skins</h2>
+  <p class="intro">Choose one from View → Skin. Skins change colours only; the layout is the same in all of them.</p>
+  <ul class="skins">
+    <li style="--bg:#1D1E22;--panel:#0C0D0E;--accent:#FFB13B;--text:#E8E6E1"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Amber</b></li>
+    <li style="--bg:#161A17;--panel:#070A08;--accent:#5BF08A;--text:#DDE8DF"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Phosphor</b></li>
+    <li style="--bg:#18202B;--panel:#0A0F16;--accent:#5CC8FF;--text:#E2EAF3"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Glacier</b></li>
+    <li style="--bg:#211B29;--panel:#0F0B14;--accent:#F078D2;--text:#ECE4F2"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Orchid</b></li>
+    <li style="--bg:#222222;--panel:#0E0E0E;--accent:#F2F2F2;--text:#DADADA"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Graphite</b></li>
+    <li style="--bg:#ECE9E2;--panel:#FBFAF7;--accent:#C2410C;--text:#26241F"><span class="swatch" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>Paper</b></li>
+  </ul>
+</section>
+
+<section class="wrap block" id="install">
+  <h2>Install</h2>
+  <div class="two">
+    <div>
+      <h3>Requirements</h3>
+      <ul class="plain">
+        <li>macOS 14 or later</li>
+        <li>An Apple silicon or Intel Mac</li>
+      </ul>
+
+      <h3>Get the app</h3>
+      <ol class="steps">
+        <li>Download <code>Amberjack-&lt;version&gt;.dmg</code> from the <a href="https://github.com/cguldogan/amberjack-player/releases/latest">latest release</a>.</li>
+        <li>Open it and drag Amberjack to Applications.</li>
+      </ol>
+      <p><a class="button primary" href="https://github.com/cguldogan/amberjack-player/releases/latest">Download for macOS</a></p>
+      <p class="fine">Each release also carries a <code>.sha256</code> file. To check the download, put both files in one folder and run this there:</p>
+      <pre tabindex="0"><code>shasum -a 256 -c Amberjack-&lt;version&gt;.dmg.sha256</code></pre>
+    </div>
+
+    <div>
+      <h3>First launch</h3>
+      <p>The app is not signed or notarized, so macOS blocks the first launch.</p>
+      <ol class="steps">
+        <li>Open Amberjack once and dismiss the warning.</li>
+        <li>Within the hour, go to System Settings → Privacy &amp; Security, scroll down to Security and click <strong>Open Anyway</strong>.</li>
+        <li>Confirm that you want to open it; macOS may ask for your login password.</li>
+      </ol>
+      <p>macOS remembers this, and later launches are normal.</p>
+      <p>If there is no <strong>Open Anyway</strong> button, or macOS says the app is damaged, clear the quarantine flag in Terminal instead:</p>
+      <pre tabindex="0"><code>xattr -dr com.apple.quarantine /Applications/Amberjack.app</code></pre>
+      <p class="fine">If you would rather not trust a downloaded binary, <a href="https://github.com/cguldogan/amberjack-player#building">build it from source</a>. Code signing is turned off, so no Apple developer account is needed.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap block" id="keyboard">
+  <h2>Keyboard</h2>
+  <div class="two">
+    <table>
+      <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>Space</kbd></td><td>Play / pause</td></tr>
+        <tr><td><kbd>⌘.</kbd></td><td>Stop</td></tr>
+        <tr><td><kbd>⌘→</kbd> <kbd>⌘←</kbd></td><td>Next / previous track</td></tr>
+        <tr><td><kbd>⇧⌘→</kbd> <kbd>⇧⌘←</kbd></td><td>Forward / back 5 seconds</td></tr>
+        <tr><td><kbd>⌘↑</kbd> <kbd>⌘↓</kbd></td><td>Volume up / down</td></tr>
+        <tr><td><kbd>⇧⌘S</kbd></td><td>Shuffle</td></tr>
+        <tr><td><kbd>⌘R</kbd></td><td>Cycle repeat mode</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>⌘E</kbd></td><td>Show or hide the equalizer</td></tr>
+        <tr><td><kbd>⌘L</kbd></td><td>Show or hide the playlist</td></tr>
+        <tr><td><kbd>⌘O</kbd></td><td>Add files, folders or playlist files</td></tr>
+        <tr><td><kbd>⌘N</kbd></td><td>New playlist</td></tr>
+        <tr><td><kbd>⇧⌘O</kbd></td><td>Import a playlist file</td></tr>
+        <tr><td><kbd>⌘S</kbd></td><td>Export the playlist as <code>.m3u8</code></td></tr>
+        <tr><td><kbd>Delete</kbd></td><td>Remove the selected tracks</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fine">Double-click a track to play it.</p>
+</section>
+
+<section class="wrap block" id="limits">
+  <h2>Limits</h2>
+  <p class="intro">Worth knowing before you download.</p>
+  <ul class="plain limits">
+    <li>No gapless playback: there is a very short gap between tracks.</li>
+    <li>Only formats macOS can decode on its own are supported; no extra codecs are bundled. Files that fail to open are struck through in the playlist and skipped.</li>
+    <li>Playlist files are M3U only (no <code>.pls</code> or <code>.xspf</code>), and exported playlists use absolute paths, so they do not travel to another computer.</li>
+    <li>No album art and no tag editing.</li>
+    <li>The app is not sandboxed, so that a saved playlist can reopen its files.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Amberjack is open source under the <a href="https://github.com/cguldogan/amberjack-player/blob/main/LICENSE">MIT License</a>.</p>
+    <p>
+      <a href="https://github.com/cguldogan/amberjack-player">Source</a>
+      <a href="https://github.com/cguldogan/amberjack-player/releases">Releases</a>
+      <a href="https://github.com/cguldogan/amberjack-player/issues">Issues</a>
+    </p>
+  </div>
+</footer>
+</body>
+</html>
