@@ -135,8 +135,11 @@ from there.
 The Release workflow (`.github/workflows/release.yml`) then builds the disk
 image and publishes a GitHub Release with the image, its `.sha256` file and
 generated notes. It stops without publishing if the tag and the app version
-differ. To try the build without publishing, run the workflow by hand from the
-Actions tab; the image is kept as a workflow artifact.
+differ.
+
+The workflow also builds the image on every push to `main`, without
+publishing; the image is kept as a workflow artifact. To try a build of
+another branch the same way, run the workflow by hand from the Actions tab.
 
 ## How it is put together
 
