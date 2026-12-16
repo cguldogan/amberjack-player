@@ -1,0 +1,106 @@
+name: Release
+
+# Pushing a tag vX.Y.Z builds the disk image and publishes it as a GitHub
+# Release. Running the workflow by hand only builds the image and keeps it as
+# a workflow artifact; nothing is published.
+#
+# The app is deliberately not code signed and not notarized. Do not add
+# signing identities, certificates or notarization steps here.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build the disk image
+    # Xcode 27 on Apple silicon; the app is developed with Xcode 27.
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Show the Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: brew install xcodegen
+
+      - name: Build the disk image
+        run: Scripts/make-dmg.sh
+
+      - name: Read the app version
+        id: version
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" \
+            build/Build/Products/Release/Amberjack.app/Contents/Info.plist)
+          echo "App version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check that the tag matches the app version
+        if: github.event_name == 'push'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $VERSION. Set MARKETING_VERSION in project.yml and tag that commit as v$VERSION."
+            exit 1
+          fi
+
+      - name: Check the disk image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd dist
+          test -f "Amberjack-$VERSION.dmg"
+          shasum -a 256 -c "Amberjack-$VERSION.dmg.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Amberjack-${{ steps.version.outputs.version }}
+          path: |
+            dist/Amberjack-${{ steps.version.outputs.version }}.dmg
+            dist/Amberjack-${{ steps.version.outputs.version }}.dmg.sha256
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    # Only a pushed tag publishes. A manual run stops after the build, even
+    # when it is started from a tag.
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: Amberjack-${{ needs.build.outputs.version }}
+          path: dist
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          (cd dist && sha256sum -c "Amberjack-$VERSION.dmg.sha256")
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag \
+            --title "Amberjack $VERSION" \
+            --generate-notes \
+            "dist/Amberjack-$VERSION.dmg" \
+            "dist/Amberjack-$VERSION.dmg.sha256"

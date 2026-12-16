@@ -67,13 +67,24 @@ Download `Amberjack-<version>.dmg` from the
 it and drag Amberjack to Applications. It runs on Apple silicon and Intel Macs
 with macOS 14 or later.
 
-The app is not signed or notarized, so macOS blocks the first launch. Open it
-once, dismiss the warning, then go to System Settings → Privacy & Security and
-click **Open Anyway**. Alternatively, clear the quarantine flag yourself:
+The app is not signed or notarized, so macOS blocks the first launch:
+
+1. Open Amberjack once and dismiss the warning.
+2. Within the hour, go to System Settings → Privacy & Security, scroll down to
+   Security and click **Open Anyway**.
+3. Confirm that you want to open it; macOS may ask for your login password.
+
+macOS remembers this, and later launches are normal. If there is no **Open
+Anyway** button, or macOS says the app is damaged, clear the quarantine flag
+in Terminal instead:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Amberjack.app
 ```
+
+Each release also carries a `.sha256` file. To check the download, put both
+files in one folder and run `shasum -a 256 -c Amberjack-<version>.dmg.sha256`
+there.
 
 If you would rather not trust a downloaded binary, build it from source.
 
@@ -96,7 +107,7 @@ project is generated from `project.yml` and is not
 checked in.
 
 To make the disk image, run `Scripts/make-dmg.sh`; it writes
-`dist/Amberjack-<version>.dmg`.
+`dist/Amberjack-<version>.dmg` and its checksum in a `.sha256` file beside it.
 
 ### Tests
 
@@ -106,6 +117,26 @@ xcodebuild -project Amberjack.xcodeproj -scheme Amberjack -derivedDataPath build
 
 The playlist, playlist library and playlist file tests are pure logic. The audio engine tests play a short system
 sound, muted, through the real engine, so they need an audio output device.
+
+### Releasing
+
+The version is `MARKETING_VERSION` in `project.yml`; `Info.plist` takes it
+from there.
+
+1. Set `MARKETING_VERSION` to the new version, raise
+   `CURRENT_PROJECT_VERSION`, and commit that to `main`.
+2. Tag the commit with the same version and a `v` in front, then push the tag:
+
+   ```sh
+   git tag v1.2.3
+   git push origin v1.2.3
+   ```
+
+The Release workflow (`.github/workflows/release.yml`) then builds the disk
+image and publishes a GitHub Release with the image, its `.sha256` file and
+generated notes. It stops without publishing if the tag and the app version
+differ. To try the build without publishing, run the workflow by hand from the
+Actions tab; the image is kept as a workflow artifact.
 
 ## How it is put together
 
