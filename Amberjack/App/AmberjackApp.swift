@@ -56,6 +56,8 @@ struct PlayerCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Amberjack") { About.show() }
+            Divider()
+            Button("Make Amberjack the Default Player") { DefaultPlayer.makeDefault() }
         }
         CommandGroup(replacing: .newItem) {
             Button("Add Files or Folders…") { model.openFiles() }

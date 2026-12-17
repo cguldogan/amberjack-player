@@ -10,9 +10,11 @@ import UniformTypeIdentifiers
 @Observable
 final class PlayerModel {
     static let shared: PlayerModel = {
-        let model = PlayerModel(saved: SavedState.load(from: SavedState.defaultURL), stateURL: SavedState.defaultURL)
         RemoteCommands.register()
-        return model
+        return PlayerModel(
+            saved: SavedState.load(from: SavedState.defaultURL), stateURL: SavedState.defaultURL,
+            publishNowPlaying: SystemNowPlaying.publish
+        )
     }()
 
     enum PlaybackState: Sendable {
@@ -20,7 +22,13 @@ final class PlayerModel {
     }
 
     /// The queue being played: the tracks of the active named playlist.
-    private(set) var playlist: Playlist
+    private(set) var playlist: Playlist {
+        // Adding, removing, reordering and tag reading can all change the
+        // track that Play would start.
+        didSet {
+            if NowPlaying.track(in: playlist) != NowPlaying.track(in: oldValue) { updateNowPlaying() }
+        }
+    }
     /// The named playlists. The active one's tracks are in `playlist` and are
     /// copied back here when it is saved or another playlist is chosen.
     private(set) var library: PlaylistLibrary
@@ -67,11 +75,18 @@ final class PlayerModel {
     /// Shows a problem to the user. Replaceable, so that tests are not held up
     /// by an alert.
     @ObservationIgnored var presentError: @MainActor (_ message: String, _ detail: String) -> Void = PlayerModel.showError
+    /// Tells macOS what is playing; nil means nothing to play.
+    @ObservationIgnored private let publishNowPlaying: @MainActor (NowPlaying?) -> Void
 
     /// The app uses `shared`. Tests make their own, with state that is not
-    /// the user's.
-    init(saved: SavedState? = nil, stateURL: URL? = nil) {
+    /// the user's, and which report what is playing to nobody unless they
+    /// ask for it.
+    init(
+        saved: SavedState? = nil, stateURL: URL? = nil,
+        publishNowPlaying: @escaping @MainActor (NowPlaying?) -> Void = { _ in }
+    ) {
         self.stateURL = stateURL
+        self.publishNowPlaying = publishNowPlaying
         let library = saved?.library ?? PlaylistLibrary()
         self.library = library
         playlist = Playlist(
@@ -99,6 +114,9 @@ final class PlayerModel {
         applyGains()
         engine.onFinish = { [weak self] in self?.trackFinished() }
         engine.onSpectrum = { [weak self] levels in self?.targetLevels = levels }
+        // A restored playlist is something to play, so the media keys are
+        // claimed from the start and not only after the first play.
+        updateNowPlaying()
     }
 
     // MARK: Transport
@@ -230,7 +248,6 @@ final class PlayerModel {
             let tags = await Self.readTags(track.url)
             if target == library.activeID {
                 playlist.update(id: track.id, title: tags.title, artist: tags.artist, duration: tags.duration)
-                if track.id == playlist.currentID { updateNowPlaying() }
             } else {
                 library.updateTrack(track.id, in: target, title: tags.title, artist: tags.artist, duration: tags.duration)
             }
@@ -541,21 +558,7 @@ final class PlayerModel {
     // MARK: Now Playing
 
     private func updateNowPlaying() {
-        let center = MPNowPlayingInfoCenter.default()
-        guard let track = playlist.current, state != .stopped else {
-            center.nowPlayingInfo = nil
-            center.playbackState = .stopped
-            return
-        }
-        var info: [String: Any] = [
-            MPMediaItemPropertyTitle: track.title,
-            MPMediaItemPropertyPlaybackDuration: duration,
-            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
-            MPNowPlayingInfoPropertyPlaybackRate: state == .playing ? 1.0 : 0.0,
-        ]
-        if let artist = track.artist { info[MPMediaItemPropertyArtist] = artist }
-        center.nowPlayingInfo = info
-        center.playbackState = state == .playing ? .playing : .paused
+        publishNowPlaying(NowPlaying.report(state: state, playlist: playlist, duration: duration, elapsed: elapsed))
     }
 
     // MARK: Persistence
@@ -716,6 +719,28 @@ struct SavedState: Codable {
         guard let fileURL, let data = try? JSONEncoder().encode(self) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+/// The system's Now Playing centre, which decides where the media keys go.
+private enum SystemNowPlaying {
+    @MainActor
+    static func publish(_ nowPlaying: NowPlaying?) {
+        let center = MPNowPlayingInfoCenter.default()
+        guard let nowPlaying else {
+            center.nowPlayingInfo = nil
+            center.playbackState = .stopped
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: nowPlaying.title,
+            MPMediaItemPropertyPlaybackDuration: nowPlaying.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: nowPlaying.elapsed,
+            MPNowPlayingInfoPropertyPlaybackRate: nowPlaying.isPlaying ? 1.0 : 0.0,
+        ]
+        if let artist = nowPlaying.artist { info[MPMediaItemPropertyArtist] = artist }
+        center.nowPlayingInfo = info
+        center.playbackState = nowPlaying.isPlaying ? .playing : .paused
     }
 }
 

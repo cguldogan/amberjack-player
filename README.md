@@ -20,8 +20,9 @@ Website: <https://cguldogan.github.io/amberjack-player/>
 - 10-band equalizer with preamp
 - Spectrum display in five styles (click it, or View → Visualizer): Bars, Mirror, Dots, Wave and Line
 - Scrolling title, elapsed or remaining time
-- Media keys, Control Center and headphone buttons
+- Media keys, Control Center and headphone buttons, which come to Amberjack whenever it is open with something in the playlist
 - "Open With" from Finder, and dropping files on the Dock icon
+- Can be made the default player for audio and playlist files (Amberjack → Make Amberjack the Default Player)
 - Six colour skins (View → Skin): Amber, Phosphor, Glacier, Orchid, Graphite and the light Paper
 - Remembers the playlists, volume, equalizer, skin, visualizer and folder order between launches
 - Collapses to a compact window when the playlist and equalizer are hidden
@@ -62,6 +63,18 @@ struck through when they fail to play.
 
 **Export Playlist…** writes the current playlist as extended M3U in UTF-8
 (`.m3u8`) with absolute paths, which other players can read.
+
+## Media keys and the default player
+
+While Amberjack is open and its playlist has a track in it, the Play key
+starts Amberjack, also before the first play and after Stop. When Amberjack is
+not open, macOS sends the key to Music; an app cannot change that.
+
+**Amberjack → Make Amberjack the Default Player** makes Finder open MP3, M4A,
+AAC, FLAC, WAV, AIFF, AIFC, CAF, AU and M3U files with Amberjack. It is only
+done when you choose it, and a message says how it went, type by type. macOS
+may ask you to confirm. To change a type back, select such a file in Finder,
+choose File → Get Info, pick another app under Open With and click Change All.
 
 ## Installing
 
@@ -149,6 +162,8 @@ kept as a workflow artifact.
 | `Amberjack/Model/PlaylistLibrary.swift` | The named playlists and which one is active. No audio or UI |
 | `Amberjack/Model/PlaylistFile.swift` | Reading and writing `.m3u` / `.m3u8` files |
 | `Amberjack/Model/PlayerModel.swift` | App state, persistence, Now Playing and media keys |
+| `Amberjack/Model/NowPlaying.swift` | What is reported to macOS as playing, which decides where the media keys go |
+| `Amberjack/App/DefaultPlayer.swift` | Making Amberjack the default app for audio files |
 | `Amberjack/UI/` | SwiftUI views |
 | `Amberjack/UI/Visualizer.swift` | The spectrum styles and how each is drawn |
 | `Amberjack/UI/Skin.swift` | The colour skins. Add one to `Skin.all` and it appears in the menu |
