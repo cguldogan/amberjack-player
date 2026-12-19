@@ -724,10 +724,16 @@ struct SavedState: Codable {
 
 /// The system's Now Playing centre, which decides where the media keys go.
 private enum SystemNowPlaying {
+    /// Whether playing has been reported since launch.
+    @MainActor private static var hasReportedPlaying = false
+    /// The state last asked for.
+    @MainActor private static var wanted = MPNowPlayingPlaybackState.stopped
+
     @MainActor
     static func publish(_ nowPlaying: NowPlaying?) {
         let center = MPNowPlayingInfoCenter.default()
         guard let nowPlaying else {
+            wanted = .stopped
             center.nowPlayingInfo = nil
             center.playbackState = .stopped
             return
@@ -740,7 +746,19 @@ private enum SystemNowPlaying {
         ]
         if let artist = nowPlaying.artist { info[MPMediaItemPropertyArtist] = artist }
         center.nowPlayingInfo = info
-        center.playbackState = nowPlaying.isPlaying ? .playing : .paused
+        wanted = nowPlaying.isPlaying ? .playing : .paused
+        if wanted == .paused, !hasReportedPlaying {
+            // macOS only sends the media keys to an app that has reported
+            // playing at least once since it was opened; one that reports
+            // paused from the start leaves the Play key with Music. So report
+            // playing for a moment, with no sound, and then what is wanted.
+            hasReportedPlaying = true
+            center.playbackState = .playing
+            DispatchQueue.main.async { center.playbackState = wanted }
+            return
+        }
+        hasReportedPlaying = hasReportedPlaying || nowPlaying.isPlaying
+        center.playbackState = wanted
     }
 }
 
