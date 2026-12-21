@@ -8,7 +8,7 @@ struct DisplayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                timeButton
+                TimeButton()
                 VStack(alignment: .leading, spacing: 3) {
                     Marquee(text: title)
                         .frame(height: 17)
@@ -18,14 +18,35 @@ struct DisplayView: View {
                         .lineLimit(1)
                 }
             }
-            visualizerButton
+            VisualizerButton()
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 8).fill(skin.panel))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(skin.stroke))
     }
 
-    private var timeButton: some View {
+    private var title: String {
+        guard let track = model.playlist.current else { return "Amberjack" }
+        if let index = model.playlist.currentIndex {
+            return "\(index + 1). \(track.displayTitle)"
+        }
+        return track.displayTitle
+    }
+
+    private var subtitle: String {
+        guard let track = model.playlist.current else { return "Drop audio files or folders to start" }
+        if model.unplayable.contains(track.id) { return "This file cannot be played" }
+        if model.formatInfo.isEmpty { return "Ready" }
+        return model.formatInfo + " · " + TimeFormat.clock(model.duration)
+    }
+}
+
+/// The clock. Clicking it switches between elapsed and remaining time.
+private struct TimeButton: View {
+    @Environment(\.skin) private var skin
+    @Environment(PlayerModel.self) private var model
+
+    var body: some View {
         Button {
             model.showRemaining.toggle()
         } label: {
@@ -49,21 +70,6 @@ struct DisplayView: View {
         .accessibilityValue(timeText)
     }
 
-    private var visualizerButton: some View {
-        Button {
-            model.visualizerStyle = model.visualizerStyle.next
-        } label: {
-            SpectrumView(levels: model.levels, style: model.visualizerStyle)
-                .frame(height: 34)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .focusable(false)
-        .help("Click to change the visualizer")
-        .accessibilityLabel("Visualizer")
-        .accessibilityValue(model.visualizerStyle.name)
-    }
-
     private var stateSymbol: String {
         switch model.state {
         case .playing: "play.fill"
@@ -78,20 +84,25 @@ struct DisplayView: View {
         }
         return TimeFormat.clock(model.elapsed)
     }
+}
 
-    private var title: String {
-        guard let track = model.playlist.current else { return "Amberjack" }
-        if let index = model.playlist.currentIndex {
-            return "\(index + 1). \(track.displayTitle)"
+/// The spectrum. Clicking it steps through the styles.
+private struct VisualizerButton: View {
+    @Environment(PlayerModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.visualizerStyle = model.visualizerStyle.next
+        } label: {
+            LiveSpectrum(model: model, style: model.visualizerStyle)
+                .frame(height: 34)
+                .contentShape(Rectangle())
         }
-        return track.displayTitle
-    }
-
-    private var subtitle: String {
-        guard let track = model.playlist.current else { return "Drop audio files or folders to start" }
-        if model.unplayable.contains(track.id) { return "This file cannot be played" }
-        if model.formatInfo.isEmpty { return "Ready" }
-        return model.formatInfo + " · " + TimeFormat.clock(model.duration)
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help("Click to change the visualizer")
+        .accessibilityLabel("Visualizer")
+        .accessibilityValue(model.visualizerStyle.name)
     }
 }
 

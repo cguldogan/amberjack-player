@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// How the spectrum in the display is drawn. Clicking the spectrum steps
@@ -73,90 +74,83 @@ enum SpectrumLayout {
     }
 }
 
-/// The band levels, drawn in the chosen style.
-struct SpectrumView: View {
-    @Environment(\.skin) private var skin
-    let levels: [Float]
-    var style: VisualizerStyle = .bars
+/// Draws the band levels in a style with Core Graphics. The origin is at the
+/// top left, as in the views that use it.
+struct SpectrumPainter {
+    var levels: [Float]
+    var style: VisualizerStyle
+    var lit: CGColor
+    var unlit: CGColor
 
-    var body: some View {
-        // Read here: the drawing closure cannot see the environment.
-        let lit = skin.accent
-        let unlit = skin.accentDim.opacity(0.35)
-        Canvas { context, size in
-            guard !levels.isEmpty else { return }
-            switch style {
-            case .bars: drawBars(&context, size, lit: lit, unlit: unlit)
-            case .mirror: drawMirror(&context, size, lit: lit, unlit: unlit)
-            case .dots: drawDots(&context, size, lit: lit, unlit: unlit)
-            case .wave: drawCurve(&context, size, lit: lit, unlit: unlit, filled: true)
-            case .line: drawCurve(&context, size, lit: lit, unlit: unlit, filled: false)
+    func draw(in context: CGContext, size: CGSize) {
+        guard !levels.isEmpty, size.width > 0, size.height > 0 else { return }
+        switch style {
+        case .bars:
+            drawSegments(context, size) { row, count, _, _ in row < count ? .lit : .unlit }
+        case .mirror:
+            drawSegments(context, size) { row, _, level, rows in
+                SpectrumLayout.isMirrorLit(row: row, level: level, rows: rows) ? .lit : .unlit
             }
+        case .dots:
+            // Only the top segment of each bar is fully lit, over a faint trail.
+            drawSegments(context, size) { row, count, _, _ in
+                row == count - 1 ? .lit : (row < count ? .trail : .unlit)
+            }
+        case .wave: drawCurve(context, size, filled: true)
+        case .line: drawCurve(context, size, filled: false)
         }
     }
 
     // MARK: Segmented styles
 
-    private func rows(_ size: CGSize) -> Int {
-        SpectrumLayout.rowCount(height: size.height)
-    }
+    private enum Shade { case lit, trail, unlit }
 
-    private func segment(band: Int, row: Int, size: CGSize) -> CGRect {
-        SpectrumLayout.segment(band: band, row: row, bands: levels.count, size: size)
-    }
-
-    /// Segmented bars growing from the bottom.
-    private func drawBars(_ context: inout GraphicsContext, _ size: CGSize, lit: Color, unlit: Color) {
-        let rows = rows(size)
+    /// Fills every segment in the shade `shade` gives it, from the row, the
+    /// number of rows the level lights, the level and the row count. All the
+    /// segments of one shade are filled in one go.
+    private func drawSegments(
+        _ context: CGContext, _ size: CGSize,
+        shade: (_ row: Int, _ count: Int, _ level: Float, _ rows: Int) -> Shade
+    ) {
+        let rows = SpectrumLayout.rowCount(height: size.height)
+        var litRects: [CGRect] = [], trailRects: [CGRect] = [], unlitRects: [CGRect] = []
         for (band, level) in levels.enumerated() {
             let count = SpectrumLayout.litRows(level: level, rows: rows)
             for row in 0..<rows {
-                context.fill(Path(segment(band: band, row: row, size: size)), with: .color(row < count ? lit : unlit))
+                let rect = SpectrumLayout.segment(band: band, row: row, bands: levels.count, size: size)
+                switch shade(row, count, level, rows) {
+                case .lit: litRects.append(rect)
+                case .trail: trailRects.append(rect)
+                case .unlit: unlitRects.append(rect)
+                }
             }
         }
-    }
-
-    /// Segmented bars growing both ways from the middle.
-    private func drawMirror(_ context: inout GraphicsContext, _ size: CGSize, lit: Color, unlit: Color) {
-        let rows = rows(size)
-        for (band, level) in levels.enumerated() {
-            for row in 0..<rows {
-                let isLit = SpectrumLayout.isMirrorLit(row: row, level: level, rows: rows)
-                context.fill(Path(segment(band: band, row: row, size: size)), with: .color(isLit ? lit : unlit))
-            }
+        context.setFillColor(unlit)
+        context.fill(unlitRects)
+        if !trailRects.isEmpty, let trail = lit.copy(alpha: lit.alpha * 0.3) {
+            context.setFillColor(trail)
+            context.fill(trailRects)
         }
-    }
-
-    /// Only the top segment of each bar is fully lit, over a faint trail.
-    private func drawDots(_ context: inout GraphicsContext, _ size: CGSize, lit: Color, unlit: Color) {
-        let rows = rows(size)
-        let trail = lit.opacity(0.3)
-        for (band, level) in levels.enumerated() {
-            let count = SpectrumLayout.litRows(level: level, rows: rows)
-            for row in 0..<rows {
-                let colour = row == count - 1 ? lit : (row < count ? trail : unlit)
-                context.fill(Path(segment(band: band, row: row, size: size)), with: .color(colour))
-            }
-        }
+        context.setFillColor(lit)
+        context.fill(litRects)
     }
 
     // MARK: Curve styles
 
     /// A smooth curve through the band levels, as a filled area or a line.
-    private func drawCurve(
-        _ context: inout GraphicsContext, _ size: CGSize, lit: Color, unlit: Color, filled: Bool
-    ) {
+    private func drawCurve(_ context: CGContext, _ size: CGSize, filled: Bool) {
         let inset: CGFloat = 1
         let floor = size.height - inset
-        var baseline = Path()
-        baseline.move(to: CGPoint(x: 0, y: floor))
-        baseline.addLine(to: CGPoint(x: size.width, y: floor))
-        context.stroke(baseline, with: .color(unlit), lineWidth: 1)
+        context.setLineWidth(1)
+        context.setStrokeColor(unlit)
+        context.move(to: CGPoint(x: 0, y: floor))
+        context.addLine(to: CGPoint(x: size.width, y: floor))
+        context.strokePath()
         // Silence leaves only the baseline, as dark as the unlit bars.
         guard levels.contains(where: { $0 > 0 }) else { return }
 
         let points = SpectrumLayout.curvePoints(levels: levels, size: size, inset: inset)
-        var curve = Path()
+        let curve = CGMutablePath()
         curve.move(to: points[0])
         // Horizontal control points keep the curve from overshooting the levels.
         for (from, to) in zip(points, points.dropFirst()) {
@@ -164,16 +158,88 @@ struct SpectrumView: View {
             curve.addCurve(to: to, control1: CGPoint(x: middle, y: from.y), control2: CGPoint(x: middle, y: to.y))
         }
 
-        if filled {
-            var area = curve
+        if filled,
+           let top = lit.copy(alpha: lit.alpha * 0.75), let bottom = lit.copy(alpha: lit.alpha * 0.12),
+           let gradient = CGGradient(colorsSpace: nil, colors: [top, bottom] as CFArray, locations: [0, 1]),
+           let area = curve.mutableCopy() {
             area.addLine(to: CGPoint(x: size.width, y: floor))
             area.addLine(to: CGPoint(x: 0, y: floor))
             area.closeSubpath()
-            context.fill(area, with: .linearGradient(
-                Gradient(colors: [lit.opacity(0.75), lit.opacity(0.12)]),
-                startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)
-            ))
+            context.saveGState()
+            context.addPath(area)
+            context.clip()
+            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
+            context.restoreGState()
         }
-        context.stroke(curve, with: .color(lit), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        context.setStrokeColor(lit)
+        context.setLineWidth(1.5)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.addPath(curve)
+        context.strokePath()
+    }
+}
+
+/// The colours the spectrum is drawn in for a skin.
+extension Skin {
+    var spectrumLit: CGColor { NSColor(accent).cgColor }
+    var spectrumUnlit: CGColor { NSColor(accentDim.opacity(0.35)).cgColor }
+}
+
+/// The band levels, drawn in the chosen style. A still picture: the player
+/// window uses `LiveSpectrum`, which is redrawn without SwiftUI.
+struct SpectrumView: View {
+    @Environment(\.skin) private var skin
+    let levels: [Float]
+    var style: VisualizerStyle = .bars
+
+    var body: some View {
+        let painter = SpectrumPainter(levels: levels, style: style, lit: skin.spectrumLit, unlit: skin.spectrumUnlit)
+        Canvas { context, size in
+            context.withCGContext { painter.draw(in: $0, size: size) }
+        }
+    }
+}
+
+/// The moving spectrum in the player window. The levels change thirty times
+/// a second. Passing them through SwiftUI makes it work out and draw the
+/// window's views again each time, which cost a tenth of a processor core;
+/// this view takes them straight from the model and redraws only itself.
+struct LiveSpectrum: NSViewRepresentable {
+    @Environment(\.skin) private var skin
+    let model: PlayerModel
+    var style: VisualizerStyle
+
+    func makeNSView(context: Context) -> SpectrumNSView {
+        let view = SpectrumNSView()
+        view.levels = model.levels
+        model.onLevels = { [weak view] in view?.levels = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: SpectrumNSView, context: Context) {
+        view.style = style
+        view.lit = skin.spectrumLit
+        view.unlit = skin.spectrumUnlit
+    }
+
+    static func dismantleNSView(_ view: SpectrumNSView, coordinator: ()) {
+        PlayerModel.shared.onLevels = nil
+    }
+}
+
+final class SpectrumNSView: NSView {
+    var levels: [Float] = [] { didSet { if levels != oldValue { needsDisplay = true } } }
+    var style = VisualizerStyle.bars { didSet { if style != oldValue { needsDisplay = true } } }
+    var lit = CGColor(gray: 1, alpha: 1) { didSet { needsDisplay = true } }
+    var unlit = CGColor(gray: 1, alpha: 0.1) { didSet { needsDisplay = true } }
+
+    // The top left is the origin, as `SpectrumLayout` expects.
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        SpectrumPainter(levels: levels, style: style, lit: lit, unlit: unlit).draw(in: context, size: bounds.size)
     }
 }

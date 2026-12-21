@@ -3,14 +3,16 @@ import SwiftUI
 struct ContentView: View {
     @Environment(\.skin) private var skin
     @Environment(PlayerModel.self) private var model
-    /// Slider position while the user drags the seek bar.
-    @State private var scrubPosition: Double?
 
+    // Nothing here reads the playing time or the spectrum levels. Those
+    // change many times a second, and the views that show them (the clock,
+    // the spectrum and the seek bar) read them themselves, so that only they
+    // are worked out again and not the whole window.
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 10) {
                 DisplayView()
-                seekBar
+                SeekBar()
                 ControlsView()
             }
             .padding(.horizontal, 12)
@@ -45,9 +47,17 @@ struct ContentView: View {
         }
     }
 
-    private var seekBar: some View {
+}
+
+/// The position in the track, which can be dragged.
+struct SeekBar: View {
+    @Environment(PlayerModel.self) private var model
+    /// Slider position while the user drags the seek bar.
+    @State private var scrubPosition: Double?
+
+    var body: some View {
         let fraction = model.duration > 0 ? model.elapsed / model.duration : 0
-        return BarSlider(
+        BarSlider(
             value: scrubPosition ?? fraction,
             label: "Position",
             onChange: { scrubPosition = $0 },

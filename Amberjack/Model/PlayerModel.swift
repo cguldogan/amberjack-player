@@ -35,7 +35,14 @@ final class PlayerModel {
     private(set) var state: PlaybackState = .stopped
     private(set) var elapsed: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
-    private(set) var levels = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount)
+    /// The spectrum levels, 0...1 per band. Not observed: they change thirty
+    /// times a second, and the view that draws them is told through
+    /// `onLevels` so that SwiftUI does not redo the window each time.
+    @ObservationIgnored private(set) var levels = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount) {
+        didSet { if levels != oldValue { onLevels?(levels) } }
+    }
+    /// Called with the levels whenever they change.
+    @ObservationIgnored var onLevels: (@MainActor ([Float]) -> Void)?
     private(set) var formatInfo = ""
     /// Tracks that failed to open, shown dimmed in the playlist.
     private(set) var unplayable: Set<Track.ID> = []
@@ -67,6 +74,16 @@ final class PlayerModel {
     @ObservationIgnored private let engine = AudioEngine()
     @ObservationIgnored private var targetLevels = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount)
     @ObservationIgnored private var timer: Timer?
+    /// Whether any of the window can be seen. While it cannot, the spectrum
+    /// is not worked out and the time is only published once a second, so
+    /// that playing in the background costs next to nothing.
+    @ObservationIgnored var isWindowVisible = true {
+        didSet {
+            guard isWindowVisible != oldValue, state == .playing else { return }
+            if isWindowVisible { elapsed = engine.currentTime } else { levels = Self.silence }
+        }
+    }
+    private static let silence = [Float](repeating: 0, count: SpectrumAnalyzer.bandCount)
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private let log = Logger(subsystem: "io.github.cguldogan.Amberjack", category: "player")
 
@@ -179,7 +196,8 @@ final class PlayerModel {
     }
 
     func seek(by delta: TimeInterval) {
-        seek(to: elapsed + delta)
+        // The published time can be a little behind while playing.
+        seek(to: (state == .playing ? engine.currentTime : elapsed) + delta)
     }
 
     func adjustVolume(by delta: Float) {
@@ -540,13 +558,14 @@ final class PlayerModel {
 
     private func tick() {
         let time = engine.currentTime
-        if abs(time - elapsed) >= 0.05 { elapsed = time }
+        if PlaybackClock.shouldPublish(time, after: elapsed, isVisible: isWindowVisible) { elapsed = time }
+        guard isWindowVisible else { return }
         // Bars jump up at once and fall back smoothly.
         var next = levels
         for index in next.indices {
             next[index] = max(targetLevels[index], next[index] - 0.035)
         }
-        if next != levels { levels = next }
+        levels = next
     }
 
     private func applyGains() {
@@ -719,6 +738,17 @@ struct SavedState: Codable {
         guard let fileURL, let data = try? JSONEncoder().encode(self) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
+    }
+}
+
+/// When the playing time is worth publishing again. Every view that shows it
+/// is worked out again each time, so it is published no more often than the
+/// eye can tell: when the clock's second changes, and a few times a second in
+/// between for the seek bar.
+enum PlaybackClock {
+    static func shouldPublish(_ time: TimeInterval, after published: TimeInterval, isVisible: Bool) -> Bool {
+        if time.rounded(.down) != published.rounded(.down) { return true }
+        return isVisible && abs(time - published) >= 0.25
     }
 }
 

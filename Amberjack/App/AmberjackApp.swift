@@ -22,6 +22,7 @@ struct AmberjackApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var keyMonitor: Any?
+    private var occlusionObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The playlist swallows a bare Space before the menu shortcut sees it,
@@ -33,6 +34,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                   !(window.firstResponder is NSText) else { return event }
             PlayerModel.shared.togglePlayPause()
             return nil
+        }
+        watchWindowVisibility()
+    }
+
+    /// Tells the model whether the player window can be seen, so that it
+    /// does not animate a spectrum nobody is looking at.
+    private func watchWindowVisibility() {
+        occlusionObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                let windows = NSApp.windows.filter { !($0 is NSPanel) && $0.contentView != nil }
+                PlayerModel.shared.isWindowVisible = windows.contains { $0.occlusionState.contains(.visible) }
+            }
         }
     }
 
