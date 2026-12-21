@@ -67,8 +67,13 @@ struck through when they fail to play.
 ## Media keys and the default player
 
 While Amberjack is open and its playlist has a track in it, the Play key
-starts Amberjack, also before the first play and after Stop. When Amberjack is
-not open, macOS sends the key to Music; an app cannot change that.
+starts Amberjack, also right after opening it, before the first play, and
+after Stop. To get the keys that early, Amberjack tells macOS for a moment
+that it is playing when it opens; no sound is made. It is then listed in
+Control Center as paused, and Next and Previous there start playback.
+
+When Amberjack is not open, macOS sends the Play key to Music; an app cannot
+change that.
 
 **Amberjack → Make Amberjack the Default Player** makes Finder open MP3, M4A,
 AAC, FLAC, WAV, AIFF, AIFC, CAF, AU and M3U files with Amberjack. It is only
@@ -79,9 +84,11 @@ choose File → Get Info, pick another app under Open With and click Change All.
 ## Installing
 
 Download `Amberjack-<version>.dmg` from the
-[Releases](https://github.com/cguldogan/amberjack-player/releases) page, open
+[latest release](https://github.com/cguldogan/amberjack-player/releases/latest), open
 it and drag Amberjack to Applications. It runs on Apple silicon and Intel Macs
-with macOS 14 or later.
+with macOS 14 or later. Every change is released, so the newest release is
+always the current state of the app. To update, replace the copy in
+Applications with the new one; playlists and settings are kept.
 
 The app is not signed or notarized, so macOS blocks the first launch:
 
@@ -124,6 +131,8 @@ checked in.
 
 To make the disk image, run `Scripts/make-dmg.sh`; it writes
 `dist/Amberjack-<version>.dmg` and its checksum in a `.sha256` file beside it.
+The version is the one in `project.yml`; set `AMBERJACK_VERSION`, and
+optionally `AMBERJACK_BUILD`, to build another.
 
 ### Tests
 
@@ -131,8 +140,10 @@ To make the disk image, run `Scripts/make-dmg.sh`; it writes
 xcodebuild -project Amberjack.xcodeproj -scheme Amberjack -derivedDataPath build test
 ```
 
-The playlist, playlist library and playlist file tests are pure logic. The audio engine tests play a short system
-sound, muted, through the real engine, so they need an audio output device.
+The playlist, playlist library, playlist file and Now Playing tests are pure
+logic. The default player tests use a stand-in for macOS, so they never change
+which apps open files. The audio engine tests play a short system sound,
+muted, through the real engine, so they need an audio output device.
 
 ### Releasing
 
@@ -177,6 +188,8 @@ State is stored in `~/Library/Application Support/Amberjack/state.json`.
 - Only formats macOS can decode on its own are supported; no extra codecs are bundled. Files that fail to open are struck through in the playlist and skipped.
 - Playlist files are M3U only (no `.pls` or `.xspf`), and exported playlists use absolute paths, so they do not travel to another computer.
 - No album art and no tag editing.
+- No automatic updates; a new version is installed by hand.
+- The media keys only come to Amberjack while it is open.
 - The app is not sandboxed, so that a saved playlist can reopen its files.
 
 ## License
